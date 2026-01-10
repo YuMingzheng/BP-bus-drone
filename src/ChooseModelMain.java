@@ -1,4 +1,4 @@
-import Algorithm.BranchAndPirce.MyColumnGen;
+import Algorithm.BranchAndPirce.ColumnGen;
 import IO.IO;
 import Parameters.ExtendGraph;
 import Problem.Route;
@@ -10,7 +10,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * @author Yu Mingzheng
@@ -49,7 +48,7 @@ public class ChooseModelMain {
                     extendGraph = new ExtendGraph(path , -1 , modelName);
                 }
                 ArrayList<Route> bestRoutes = new ArrayList<>();
-                MyColumnGen cg = new MyColumnGen();
+                ColumnGen cg = new ColumnGen();
                 double obj = -1;
                 try{
                     obj = cg.computeColGen(extendGraph , bestRoutes );

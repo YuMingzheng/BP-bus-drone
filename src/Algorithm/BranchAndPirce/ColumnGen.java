@@ -1,8 +1,7 @@
 package Algorithm.BranchAndPirce;
 
 import Algorithm.CW.CWAlgo;
-import Algorithm.Labeling.MySPPRC;
-import IO.IO;
+import Algorithm.Labeling.SPPRC;
 import Parameters.ExtendGraph;
 import Problem.Route;
 import ilog.concert.*;
@@ -10,7 +9,6 @@ import ilog.cplex.IloCplex;
 import org.json.simple.parser.ParseException;
 
 import javax.script.ScriptException;
-import java.io.File;
 import java.io.IOException;
 import java.text.DecimalFormat;
 import java.util.*;
@@ -23,7 +21,7 @@ import java.io.FileReader;
  * @description
  */
 
-public class MyColumnGen {
+public class ColumnGen {
 
     static class IloNumVarArray{
         int num = 0;
@@ -147,7 +145,7 @@ public class MyColumnGen {
             for (int k = 1; k <= extendGraph.orderNum; k++) {
                 lambda.put(k, pi1[k-1]);
             }
-            MySPPRC spprc = new MySPPRC(extendGraph);
+            SPPRC spprc = new SPPRC(extendGraph);
             ArrayList<Route> routesSPPRC = new ArrayList<>();
             spprc.solve(lambda , routesSPPRC , pi2);
 
@@ -304,7 +302,7 @@ public class MyColumnGen {
 
         ExtendGraph extendGraph = new ExtendGraph(path , -1 , "rf");
         ArrayList<Route> bestRoutes = new ArrayList<>();
-        MyColumnGen cg = new MyColumnGen();
+        ColumnGen cg = new ColumnGen();
         double obj = cg.computeColGen(extendGraph , bestRoutes );
 
         System.out.print("Obj :     " + obj);
@@ -325,7 +323,7 @@ public class MyColumnGen {
 ////            ExtendGraph extendGraph = new ExtendGraph(path , -1);
 //            ExtendGraph extendGraph = new ExtendGraph("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\gurobi_algo_instance\\" + file.getName() , -1);
 //            ArrayList<Route> bestRoutes = new ArrayList<>();
-//            MyColumnGen cg = new MyColumnGen();
+//            ColumnGen cg = new ColumnGen();
 //            double obj = cg.computeColGen(extendGraph , bestRoutes );
 //
 //            System.out.print("Obj :     " + obj);

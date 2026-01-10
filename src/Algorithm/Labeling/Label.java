@@ -1,7 +1,5 @@
 package Algorithm.Labeling;
 
-import Parameters.ExtendGraph;
-
 import java.util.ArrayList;
 import java.util.Collections;
 
@@ -10,7 +8,7 @@ import java.util.Collections;
  * @date 2024/9/8 16:50
  * @description
  */
-public class MyLabel {
+public class Label {
     int vertexId;        // 访问的最后一个点
     double cost;         // 累计的reduced cost
     int isLoad;          // 离开点i时是否载货，取值为0或1
@@ -20,9 +18,9 @@ public class MyLabel {
     boolean[] openReq;   // 所有Request在点i处是否Open（一个Request状态为Open，指该订单被pick但未被delivery）
     boolean[] servedReq; // 所有Request在点i处是否已经被服务过
 
-    MyLabel preLabel;
+    Label preLabel;
 
-    public MyLabel(int vertexId, double cost, int isLoad, double duration, double arrivalTime, double serviceTime, boolean[] openReq, boolean[] servedReq, MyLabel preLabel) {
+    public Label(int vertexId, double cost, int isLoad, double duration, double arrivalTime, double serviceTime, boolean[] openReq, boolean[] servedReq, Label preLabel) {
         this.vertexId = vertexId;
         this.cost = cost;
         this.isLoad = isLoad;
@@ -34,7 +32,7 @@ public class MyLabel {
         this.preLabel = preLabel;
     }
 
-    public MyLabel(int vertexId, double cost, int isLoad, double duration, double arrivalTime, double serviceTime, boolean[] openReq, boolean[] servedReq) {
+    public Label(int vertexId, double cost, int isLoad, double duration, double arrivalTime, double serviceTime, boolean[] openReq, boolean[] servedReq) {
         this.vertexId = vertexId;
         this.cost = cost;
         this.isLoad = isLoad;
@@ -45,7 +43,7 @@ public class MyLabel {
         this.servedReq = servedReq;
     }
 
-    public boolean dominate(MyLabel that){
+    public boolean dominate(Label that){
         // TODO 对于到达终点的label，只比较cost
 //        if(that.vertexId == ExtendGraph.nodeNumExtendStatic-1)
 //            return false;
@@ -54,8 +52,8 @@ public class MyLabel {
             && this.duration >= that.duration
 //            && this.serviceTime <= that.serviceTime
             && this.arrivalTime <= that.arrivalTime
-            && MyLabel.isSubset(this.servedReq , that.servedReq)
-            && MyLabel.areEqual(this.openReq , that.openReq)
+            && Label.isSubset(this.servedReq , that.servedReq)
+            && Label.areEqual(this.openReq , that.openReq)
         ) return true;
         else return false;
     }
@@ -101,7 +99,7 @@ public class MyLabel {
         ArrayList<Integer> vertexIds = new ArrayList<>();
         vertexIds.add(vertexId);
 
-        MyLabel label = this;
+        Label label = this;
         while ((label = label.preLabel) != null){
             vertexIds.add(label.vertexId);
         }
@@ -118,11 +116,11 @@ public class MyLabel {
         if (other == this)
             return true;
 
-        if (!(other instanceof MyLabel))
+        if (!(other instanceof Label))
             return false;
 
-        MyLabel label = this;
-        MyLabel that = (MyLabel) other;
+        Label label = this;
+        Label that = (Label) other;
         if (that.vertexId != label.vertexId)
             return false;
 
@@ -145,7 +143,7 @@ public class MyLabel {
      * @return boolean
      */
     public boolean visitedNode(int index){
-        MyLabel label = this;
+        Label label = this;
         while ((label = label.preLabel) != null) {
             if(label.vertexId == index){ return true; }
         }

@@ -3,10 +3,7 @@ package Algorithm.Labeling;
 import Old.Parameters;
 import Parameters.ExtendGraph;
 import Problem.Route;
-import org.json.simple.parser.ParseException;
 
-import javax.script.ScriptException;
-import java.io.IOException;
 import java.util.*;
 
 /**
@@ -14,20 +11,20 @@ import java.util.*;
  * @date 2024/9/9 09:45
  * @description
  */
-public class MySPPRC {
+public class SPPRC {
     public int vertexNum;
     public ExtendGraph extendGraph;
 
     /**待处理的label*/
-    public PriorityQueue<MyLabel> unprocessedLabels;
+    public PriorityQueue<Label> unprocessedLabels;
 
     /**每个node id对应的labels*/
-    public ArrayList<ArrayList<MyLabel>> labelList;
+    public ArrayList<ArrayList<Label>> labelList;
 
     public ArrayList<Route> shortestPaths;
-    public ArrayList<MyLabel> optLabels;
+    public ArrayList<Label> optLabels;
 
-    public MySPPRC(ExtendGraph extendGraph) {
+    public SPPRC(ExtendGraph extendGraph) {
 
         this.extendGraph = extendGraph;
 
@@ -60,7 +57,7 @@ public class MySPPRC {
         /*
           【Step 0】初始化
          */
-        MyLabel initialLabel = new MyLabel(0,0,0,extendGraph.R,0,0,new boolean[extendGraph.orderNum] , new boolean[extendGraph.orderNum]);
+        Label initialLabel = new Label(0,0,0,extendGraph.R,0,0,new boolean[extendGraph.orderNum] , new boolean[extendGraph.orderNum]);
         labelList.get(0).add(initialLabel);
         unprocessedLabels.add(initialLabel);
 
@@ -68,7 +65,7 @@ public class MySPPRC {
             /*
             【Step 1】选择一个要进行extend的label
              */
-            MyLabel currLabel = unprocessedLabels.poll();
+            Label currLabel = unprocessedLabels.poll();
 
             /*
             【Step 2 & 3】进行extend，判断是否dominated
@@ -88,7 +85,7 @@ public class MySPPRC {
         this.optLabels.sort(Comparator.comparingDouble(label -> label.cost));
 
 
-        for (MyLabel optLabel : optLabels) {
+        for (Label optLabel : optLabels) {
 
             Route newRoute = new Route();
             newRoute.setDistance(optLabel.cost - piSingle);
@@ -116,14 +113,14 @@ public class MySPPRC {
      * @param currLabel 当前label
      * @param nextVertexId 下一个id
      */
-    public void labelExtension(MyLabel currLabel , int nextVertexId) {
+    public void labelExtension(Label currLabel , int nextVertexId) {
         if(nextVertexId == currLabel.vertexId || currLabel.visitedNode(nextVertexId))
             return;
 
         int isLoad;
         double cost , duration , arrivalTime , serviceTime ;
         boolean[] openReq , servedReq;
-        MyLabel newLabel = null;
+        Label newLabel = null;
 
 
         cost = currLabel.cost + extendGraph.cost[currLabel.vertexId][nextVertexId];
@@ -159,7 +156,7 @@ public class MySPPRC {
                 openReq[nextVertexId-1] = true;
 
                 servedReq = currLabel.servedReq.clone();
-                newLabel = new MyLabel(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
+                newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
             }
             /*
             Subcase 1.2 : i in V_D
@@ -182,7 +179,7 @@ public class MySPPRC {
                 openReq[nextVertexId-1] = true;
 
                 servedReq = currLabel.servedReq.clone();
-                newLabel = new MyLabel(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
+                newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
             }
             /*
             Subcase 1.3 : i in V_P
@@ -223,7 +220,7 @@ public class MySPPRC {
                     servedReq = currLabel.servedReq.clone();
                     servedReq[nextVertexId - extendGraph.orderNum - 1] = true;
 
-                    newLabel = new MyLabel(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq, currLabel);
+                    newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq, currLabel);
                 }
                 /*
                 Subcase 2.2 : i in V_P
@@ -249,7 +246,7 @@ public class MySPPRC {
                         servedReq = currLabel.servedReq.clone();
                         servedReq[nextVertexId - extendGraph.orderNum - 1] = true;
 
-                        newLabel = new MyLabel(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq, currLabel);
+                        newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq, currLabel);
                     } else {
                         //什么也不做
                     }
@@ -287,7 +284,7 @@ public class MySPPRC {
                     openReq = currLabel.openReq.clone();
                     servedReq = currLabel.servedReq.clone();
 
-                    newLabel = new MyLabel(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
+                    newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
                 }
 
                 /*
@@ -308,7 +305,7 @@ public class MySPPRC {
                     openReq = currLabel.openReq.clone();
                     servedReq = currLabel.servedReq.clone();
 
-                    newLabel = new MyLabel(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
+                    newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
                 }
             }
             /*
@@ -329,7 +326,7 @@ public class MySPPRC {
                 openReq = currLabel.openReq.clone();
                 servedReq = currLabel.servedReq.clone();
 
-                newLabel = new MyLabel(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
+                newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
             }
         }
         /*
@@ -364,7 +361,7 @@ public class MySPPRC {
 
             if(!isLeagle)
                 return;
-            newLabel = new MyLabel(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
+            newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
         }
 
         if (newLabel != null) {
@@ -377,16 +374,16 @@ public class MySPPRC {
      * 使用支配规则
      * @param labelToCompare 要比较的label
      */
-    public void useDominanceRules(MyLabel labelToCompare){
+    public void useDominanceRules(Label labelToCompare){
         // 获取new label 的id，只跟id相同的label比较
         int currVertexId = labelToCompare.vertexId;
-        ArrayList<MyLabel> processedLabels = labelList.get(currVertexId);
+        ArrayList<Label> processedLabels = labelList.get(currVertexId);
 
         boolean isDominated = false;
 
-        Iterator<MyLabel> iterator = processedLabels.iterator();
+        Iterator<Label> iterator = processedLabels.iterator();
         while (iterator.hasNext()){
-            MyLabel other = iterator.next();
+            Label other = iterator.next();
             if(labelToCompare.dominate(other)){
                 if(labelToCompare.equals(other))
                     return;
@@ -438,8 +435,8 @@ public class MySPPRC {
     }
 
 
-    private static class MyLabelComparator implements Comparator<MyLabel> {
-        public int compare(MyLabel first, MyLabel second) {
+    private static class MyLabelComparator implements Comparator<Label> {
+        public int compare(Label first, Label second) {
             if (first.cost < second.cost)
                 return -1;
             if (first.cost > second.cost)
@@ -456,7 +453,7 @@ public class MySPPRC {
         }
     }
 
-    public ArrayList<MyLabel> filtering(ArrayList<MyLabel> allFinalLabels) {
+    public ArrayList<Label> filtering(ArrayList<Label> allFinalLabels) {
         if (allFinalLabels.isEmpty()) {
             throw new NullPointerException("未找到最短路径");
         }

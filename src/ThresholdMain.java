@@ -1,4 +1,4 @@
-import Algorithm.BranchAndPirce.MyColumnGen;
+import Algorithm.BranchAndPirce.ColumnGen;
 import IO.IO;
 import Parameters.ExtendGraph;
 import Problem.Route;
@@ -10,7 +10,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -39,7 +38,7 @@ public class ThresholdMain {
                     ExtendGraph extendGraph = new ExtendGraph(path , threshold, "lgb");
 
                     ArrayList<Route> bestRoutes = new ArrayList<>();
-                    MyColumnGen cg = new MyColumnGen();
+                    ColumnGen cg = new ColumnGen();
                     double obj = -1;
                     try{
                         obj = cg.computeColGen(extendGraph , bestRoutes );

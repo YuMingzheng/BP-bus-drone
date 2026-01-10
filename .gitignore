@@ -1,4 +1,5 @@
 /BP-bus+drone.iml
 /out
 /.idea
-
+/.vscode
+/bin

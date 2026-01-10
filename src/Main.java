@@ -1,4 +1,4 @@
-import Algorithm.BranchAndPirce.MyColumnGen;
+import Algorithm.BranchAndPirce.ColumnGen;
 import Problem.Route;
 import Parameters.ExtendGraph;
 import ilog.concert.IloException;
@@ -33,7 +33,7 @@ public class Main {
             ExtendGraph extendGraph = new ExtendGraph(path , -1, "lgb");
 
             ArrayList<Route> bestRoutes = new ArrayList<>();
-            MyColumnGen cg = new MyColumnGen();
+            ColumnGen cg = new ColumnGen();
             double obj = cg.computeColGen(extendGraph , bestRoutes );
 
 

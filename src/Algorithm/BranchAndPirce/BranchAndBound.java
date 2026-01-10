@@ -14,11 +14,11 @@ import java.util.Arrays;
  * @date 2024/10/30 16:47
  * @description
  */
-public class MyBranchAndBound {
+public class BranchAndBound {
     double lowerBound;
     double upperBound;
 
-    public MyBranchAndBound() {
+    public BranchAndBound() {
         lowerBound = -1E10;
         upperBound = 1E10;
     }
@@ -99,7 +99,7 @@ public class MyBranchAndBound {
          *  (4) 利用column generation计算该节点的lower bound，注意上面有边被禁止/选择了
          *      ，因此这些边在cg中是无法被访问或者要强制经过的
          */
-        MyColumnGen CG = new MyColumnGen();
+        ColumnGen CG = new ColumnGen();
         CGobj = CG.computeColGen(extendGraph , routes);
 
         if((CGobj > Parameters.bigM) || (CGobj < -Parameters.EPS)){
