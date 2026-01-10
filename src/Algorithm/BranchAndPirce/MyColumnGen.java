@@ -299,8 +299,8 @@ public class MyColumnGen {
     public static void main(String[] args) throws IloException, ScriptException, IOException, ParseException {
 
         double start = System.currentTimeMillis();
-        String instanceName = "80_4_8_2_89410";
-        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\choose_model_instance\\" + instanceName + ".json";
+        String instanceName = "40_2_2_1_65375";
+        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + instanceName + ".json";
 
         ExtendGraph extendGraph = new ExtendGraph(path , -1 , "rf");
         ArrayList<Route> bestRoutes = new ArrayList<>();
