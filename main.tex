@@ -1,0 +1,656 @@
+\documentclass[11pt]{diazessay} % Font size (can be 10pt, 11pt or 12pt)
+
+% \usepackage[authoryear]{natbib}
+
+%----------------------------------------------------------------------------------------
+%	TITLE SECTION
+%----------------------------------------------------------------------------------------
+
+\title{\textbf{同城配送下无人机与公交车协同优化问题}} % Title and subtitle
+
+\author{\textbf{作者} \\ \textit{机构}} % Author and institution
+ 
+\date{\today} % Date, use \date{} for no date
+
+%----------------------------------------------------------------------------------------
+
+\begin{document}
+
+\maketitle % Print the title section
+
+%----------------------------------------------------------------------------------------
+%	ABSTRACT AND KEYWORDS
+%----------------------------------------------------------------------------------------
+
+%\renewcommand{\abstractname}{Summary} % Uncomment to change the name of the abstract to something else
+
+\begin{abstract}
+  TODO
+\end{abstract}
+
+\hspace*{3.6mm}\textit{关键词:}  Keywords
+
+\vspace{30pt} % Vertical whitespace between the abstract and first section
+
+%----------------------------------------------------------------------------------------
+%	ESSAY BODY
+%----------------------------------------------------------------------------------------
+
+
+\section{问题描述与数学模型}
+\subsection{问题描述}
+\label{section1-1}
+令有向图$G=(V,A)$表示该问题所描述的物理网络，其中$V=\{0,1,\cdots,|V|\}$表示该网络中的所有节点，$A=\{(i,j)\mid i,j\in V , i\neq j\}$表示网络中的边。在该问题中，物理网络中的节点共分为无人机depot、客户的取货点、送货点和公交车站点共四类，记取货点的集合为$V_P=\{1,\cdots,|V_P|\}$，送货点的集合为$V_D=\{|V_P|+1,\cdots,2|V_P|\}$，公交车站点的集合为$V_S$，无人机depot为$\{0\}$和$\{n+1\}$，其中$n=|V_P|+|V_D|+|V_S|$，则有$V=\{0\}\cup V_P \cup V_D \cup V_S\cup \{n+1\}$。对于每一个客户的取货点$i\in V_P$，都有一个送货点$|V_P|+i\in V_D$与之相对应，$i$和$|V_P|+i$ 共同构成一组O-D对。图$G$中每条边$(i,j)$都对应一个距离$d_{ij}$。
+
+在该问题所考虑的情景中，客户$i\in V_P$通过线上平台下达订单，在地图上选择取货位置点和送货位置点，并预约无人机的服务时间窗$[e_{i},l_{i}]$。在执行配送任务前，一组同质的无人机$U=\{1,\dots,|U|\}$停在depot $\{0\}$处；在完成所有配送任务后，所有无人机$u\in U$均要返回至depot $\{n+1\}$；无人机的飞行平均速度为$v_d$。我们假设无人机在满电状态下的最大飞行距离为$E$，并且无人机在飞行过程中的能量消耗只与飞行距离有关。为了在后续算法中更方便地描述，我们使用变量$c_{ij}^1$来表示无人机是否可以从$i\in V$直接触达到$j\in V$。具体来说，如果$d_{ij}\leq E$，则$c_{ij}^1 = 1$，否则$c_{ij}^1 = 0$。
+
+令$L$为公交车线路的集合，每一条公交线路$l\in L$所经过的公交站点为$V_l\subseteq V_S$，执行每一条线路运输任务的公交车按照预定的时间表运行。我们假设执行同一线路的公交车的发车间隔均为固定值$\Delta t_b$，且公交车的运行速度恒定为$v_b$。在该问题情景中，无人机可以在公交车停靠在车站时飞至公交车车顶进行充电，并跟随公交车进行移动，这一过程无人机不消耗能量。
+
+在所考虑的问题情景中，无人机需要借助公交车来完成远距离的订单取送过程，因此与经典的无人机路径规划问题不同，该问题中存在无人机多次到达同一个节点的情况，例如无人机搭乘公交车从不同方向经过同一个公交车站点。为便于在该情况下进行建模，我们对平面网络$G$进行拓展。由于每条公交线路$l$上每个班次的发车时间、公交车在两个站点之间的行驶时间以及公交车在每个所经过的站点的停靠时间均已知，因此我们可以得到在time horizon $T$内，每一个公交车站被公交车访问的次数、每次访问的时间（到达时间和离开时间）。具体来说，记公交车站点$i \in V_S$在time horizon\, $T$内被访问的次数为$n(i)$，将节点$i$复制$n(i)$份，得到虚拟点$i^{1},i^{2},\cdots ,i^{n(i)}$，记所有虚拟节点的集合为$V'_S$，则每一个虚拟点$i\in V'_S$都对应两个时间$\underline{t}_{i}$和$\overline{t}^{i}$，该时间点表示有任一公交车在$\underline{t}_{i}$时刻到达虚拟节点$i$所代表的公交车站，并在$\overline{t}^{i}$时刻离开该站点，而$\overline{t}^{i}-\underline{t}_{i}$则表示公交车在该车站的停靠时间。将使用上述方法复制得到虚拟节点后的网络记为Extended network\, $G'=(V',A')$，与物理网络$G$相比，除去公交车站点之外的其余节点均未改变，因此有$V'=\{0\}\cup V_P \cup V_D \cup V'_S\cup \{n'+1\}$。我们使用变量$c_{ij}^2$来表示虚拟公交车节点$i,j\in V'_S$之间的连通关系：如果存在一个公交车从$i\in V'_S$开往$j\in V'_S$则$c_{ij}^2 = 1$，否则$c_{ij}^2 = 0$。
+
+
+为了便于构建数学模型，我们对所研究的问题做如下假设：
+\begin{itemize}
+  \item 假设无人机在飞行过程中的能量损耗只与飞行的距离有关；
+  \item 无人机仅在两点之间飞行过程中消耗能量，无人机在公交车上可以立即充满电量；
+  \item 一个客户的订单只能由同一个无人机负责，无人机一次只能携带一个订单；
+  \item 不考虑无人机的起飞、降落时间；
+\end{itemize}
+
+
+\subsection{数学模型}
+为了构建数学模型，我们使用如下决策变量：由于本研究中无人机通过一条边的方式有飞行和搭乘公交车两种方式，因此我们分别使用0-1变量$x_{i,j}^{u}$和$y_{i,j}^u$表示无人机$u\in U$是否以以飞行方式或者搭乘任一公交车的方式通过边$(i,j)$；无人机在以飞行方式到达一个点$j\in V'$时，如果$j$点是客户点（即$j\in V'_P\cup V'_D$），无人机到达时间可能早于服务时间窗，如果$j$点是虚拟公交车站点（即$j\in V'_S$），无人机的到达时间可能早于$j$点对应的公交车到达时间$\overline{t}^{j}$，对于以上这两种情况，我们均可以设置一个到达时间$a_j^u$和等待时间$w_j^u$来进行表述；在本研究中，我们假设无人机一次只能携带一个包裹，因此需要一个0-1变量$p_j^u$来表示无人机在离开点$j\in V'$时是否载有货物；由于无人机在执行配送任务的过程中存在着消耗能量、补充能量的过程，因此我们需要设置一个连续变量$\varphi_j^u$来表示无人机离开点$j$时的剩余续航里程。
+
+表\ref{summary}总结了Section \ref{section1-1}中用于描述问题的数学符号以及构建数学模型所需要的决策变量。
+
+\begin{table}[htbp]
+  \centering
+  \caption{数学符号汇总}
+  \label{summary}
+  \begin{tabular}{lp{11cm}}
+    \hline
+    \textbf{Sets}                        &                                                                    \\
+    \hline
+    $A,A'$                               & 网络中边的集合                                                     \\
+    $V,V'$                               & 网络中节点集合                                                     \\
+    $V_P,V'_P;V_D, V'_D$                 & 客户送货点、取货点集合                                             \\
+    $V_S,V'_S$                           & 公交车站点集合                                                     \\
+    $T$                                  & Time horizon                                                       \\
+    $U$                                  & 无人机集合                                                         \\
+    $\{0 , n+1\}$                        & 表示无人机Depot                                                    \\
+    \hline
+    \textbf{Parameters}                  &                                                                    \\
+    \hline
+    $e_i,l_i$                            & 客户点$i\in V_P\cup V_D$的时间窗                                   \\
+    $\overline{t}^{i},\underline{t}_{i}$ & 虚拟公交车站点对应的公交车到达、离开时间                           \\
+    $d_{i,j}$                            & 边$(i,j)$的距离                                                    \\
+    $v_b , v_d$                          & 公交车和无人机的速度                                               \\
+    $E$                                  & 无人机满电状态下的最大飞行距离                                     \\
+    $c_{ij}^1$                           & 无人机是否可以从$i\in V'$点飞到$j\in V'$点                         \\
+    $c_{ij}^2$                           & 公交车是否可以从$i\in V'_S$点行驶到到$j\in V'_S$点                 \\
+    \hline
+    \textbf{Decision variables}          &                                                                    \\
+    \hline
+    $x_{i,j}^{u}$                        & 0-1变量，当无人机$u\in U$以飞行方式通过边$(i,j)$时取值为1，否则为0 \\
+    $y_{i,j}^{u}$                        & 0-1变量，当无人机$u\in U$搭乘公交车通过边$(i,j)$时取值为1，否则为0 \\
+    $a_j^u$                              & 连续变量，表示无人机$u\in U$在点$j\in V'$处的到达时间              \\
+    $w_j^u$                              & 连续变量，表示无人机$u\in U$在点$j\in V'$处的等待时间              \\
+    $p_j^u$                              & 0-1变量，表示无人机离开点$i\in V'$时是否载货                       \\
+    $\varphi_j^u$                        & 连续变量，表示无人机$u$离开点$j\in V'$时的剩余续航里程             \\
+    \hline
+  \end{tabular}
+\end{table}
+
+
+\newpage
+基于以上描述与符号，以最小化无人机通行距离为目标构建如下数学模型：
+
+\begin{alignat}{3}
+  \min \quad  & \sum_{u\in U}\sum_{(i,j)\in A'}d_{ij}(x_{ij}^{u} + y_{ij}^{u})                         &  & \label{model:obj}                \\
+  \text{s.t.} & \sum_{j\in V_{+}}(x_{ij}^u+y_{ij}^u)=\sum_{j\in V_{0}}(x_{ji}^u+y_{ji}^u) \qquad\qquad &  & ,\forall u \in U,i\in V'         \\
+              & \sum_{u\in U}\sum_{i\in V_0}x_{ij}^u=1                                                 &  & ,\forall j \in V_P\cup V_D       \\
+              & \sum_{i\in V_0}x_{ij}^u = \sum_{i\in V_0}x_{i,j+|V_P|}^u                               &  & ,\forall u\in U,j\in V_P         \\
+              & \sum_{j\in V_+}x_{0j}^u = \sum_{i\in V_0}x_{i,n'+1}^u \leq 1                           &  & ,\forall u\in U                  \\
+              & x_{ij}^u+y_{ij}^u\leq 1                                                                &  & ,\forall u\in U, (i,j)\in A'     \\
+              & a_{j}^u \geq a_i^u +w_i^u +t_{ij}^d - M(1-x_{ij}^u)                                    &  & ,\forall u \in U ,i,j \in V'     \\
+              & a_{j}^u \geq a_i^u +w_i^u +t_{ij}^b - M(1-y_{ij}^u)                                    &  & ,\forall u \in U ,i,j \in V'     \\
+              & a_i^u + w_i^u \geq \overline{t}_i -M(1-\sum_{j\in V'_S}y_{ij}^i)                       &  & ,\forall u \in U, i\in V'_S      \\
+              & a_j^u+w_j^u\geq e_j -M(1-\sum_{i\in V'}x_{ij}^u)                                       &  & ,\forall u\in U,j\in V_P\cup V_D \\
+              & a_j^u\leq l_j +M(1-\sum_{i\in V'}x_{ij}^u)                                             &  & ,\forall u\in U,j\in V_P\cup V_D \\
+              & \varphi_j^u\geq \varphi_i^u -d_{ij}-M(1-x_{ij}^u)                                      &  & ,\forall u\in U,(i,j)\in A'      \\
+              & \varphi_j^u\geq E-M(1-y_{ij}^u)                                                        &  & ,\forall u\in U,(i,j)\in A'      \\
+              & \varphi_0^u = E                                                                        &  & ,\forall u\in U                  \\
+              & p_j^u\geq p_i^u + q_j - M(1-x_{ij}^u-y_{ij}^u)                                         &  & ,\forall u\in U,(i,j)\in A'      \\
+              & p_j^u\leq p_i^u + q_j + M(1-x_{ij}^u-y_{ij}^u)                                         &  & ,\forall u\in U,(i,j)\in A'      \\
+              & p_0^u = 0                                                                              &  & ,\forall u \in U                 \\
+              & x_{ij}^u\leq c_{ij}^1                                                                  &  & ,\forall u\in U,(i,j)\in A'      \\
+              & y_{ij}^u\leq c_{ij}^2                                                                  &  & ,\forall u\in U,(i,j)\in A'      \\
+              & a_0^u=0                                                                                &  & ,\forall u\in U                  \\
+              & x_{ij}^u,y_{ij}^u\in \{0,1\}                                                           &  & ,\forall u \in U,(i,j)\in A'     \\
+              & p_{i}^u\in \{0,1\}                                                                     &  & ,\forall u \in U,i\in V'         \\
+              & 0\leq a_i^u,w_i^u\leq T                                                                &  & ,\forall u \in U,i\in V'         \\
+              & 0\leq \varphi_i^u\leq E                                                                &  & ,\forall u \in U,i\in V'
+\end{alignat}
+
+
+\subsection{The set partitioning formulation}
+上述模型可以使用CPLEX、Gurobi等求解器直接求解，但是当问题规模较大时，求解器的求解速度很慢。由于本文所考虑的问题比较适合使用基于列生成框架的算法进行求解，因此在该部分我们构建该问题的set partitioning formulation，以便后续设计列生成相关算法。
+
+令$\Omega$表示所有可行的路径集合，$c_r$表示路径$r\in \Omega$对应的成本，$a_{ir}$表示客户点$i\in V_P\cup V_D$是否在路径$r\in \Omega$中。则该问题的set partitioning formulation如下所示：
+\begin{alignat}{3}
+  \min \quad  & \sum_{r\in \Omega}c_r x_r        &  & \label{model2:obj}                 \\
+  \text{s.t.} & \sum_{r\in \Omega}a_{ir} x_r = 1 &  & ,\forall i\in V_P \label{model2-1} \\
+              & \sum_{r\in \Omega}x_r \leq |U|   &  & \label{model2-2}                   \\
+              & x_r\in \{0,1\}                   &  & ,\forall r\in \Omega
+\end{alignat}
+
+其中约束\eqref{model2-1}保证每个客户需求都被服务，约束\eqref{model2-2}限制无人机的使用数量。
+% \begin{alignat}{3}
+%   \min \quad  & \sum_{r\in \Omega'}c_r x_r        &  & \label{model3:obj}    \\
+%   \text{s.t.} & \sum_{r\in \Omega'}a_{ir} x_r = 1 &  & ,\forall i\in V_P     \\
+%               & \sum_{r\in \Omega'}x_r \leq |U|   &  &                       \\
+%               & 0\leq x_r\leq 1                   &  & ,\forall r\in \Omega'
+% \end{alignat}
+
+
+\section{算法设计}
+
+由于set partitioning formulation中所有可行路径集合$\Omega$的数量很大，将全部可行路径枚举出来非常耗时。因此我们使用列生成的求解框架，算法求解流程图如图\ref{fig:algo_overview}所示，从一个初始可行集合$\Omega'\subseteq\Omega$开始，在每次列生成迭代过程中求解RLMP，得到其对偶值，将其传入到子问题SP中。然后使用Label setting算法求解子问题。若得到具有负检验数的新路径，则将其加入到$\Omega'$中，进行新一轮列生成迭代过程。当没有找到具有负检验数的新路径时，列生成迭代过程终止。最后我们使用通用的Column generation heuristic方法\cite{ermaugan2024express,behnke2021column}，基于迭代过程中生成的所有路径求解一个整数规划的RMP问题，得到最终的整数解。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{./Assets/draw.pdf}
+  \caption{算法流程图}
+  \label{fig:algo_overview}
+\end{figure}
+
+\subsection{Pricing problem}
+令$\mu_i,i\in V_P$和$\mu_0$分别为约束\eqref{model2-1}和\eqref{model2-2}对应的对偶变量，则路径$r \in \Omega$的检验数为
+\begin{equation}
+  \bar{c}_r = c_r - \sum_{i\in V_P}a_{ir}\mu_i-\mu_0 = \sum_{(i,j)\in r}\bar{c}_{ij} - \mu_0
+\end{equation}
+当求解RLMP问题得到对偶变量$\mu_i$和$\mu_0$后，我们按照如下规则更新Labeling setting算法中所使用到的成本矩阵：
+
+\begin{equation}
+  \bar{c}_{ij} =
+  \begin{cases}
+    c_{ij} - \frac{1}{2}u_i     & \forall i \in V_P, j \in V \\
+    c_{ij} - \frac{1}{2}u_{i-n} & \forall i \in V_D, j \in V \\
+    c_{ij}                      & \text{else}
+  \end{cases}
+\end{equation}
+
+定价子问题的目标是找到从起始无人机depot $0$到终点$n+1$的具有负检验数成本的路径。对于本文所考虑的问题，定价子问题可以视为一个特殊的具有资源约束的基本最短路问题(ESPPRC)。本文设计了前向标号算法来快速求解该定价子问题。
+
+记$p(L_f)$是一条由标号$L_f$确定的可行路径，标号$L_f=(i_{L_f} , \bar{c}_{L_f} , q_{L_f} , g_{L_f} , a_{L_f} , t_{L_f} , O_{L_f} , S_{L_f})$中各个元素的含义如下：
+\begin{itemize}
+  \item $i_{L_f}$ : 访问的最后一个点
+  \item $\bar{c}_{L_f}$ : 累计检验数
+  \item $q_{L_f}$ : 离开点$i_{L_f}$时是否载货，取值为0或1
+  \item $g_{L_f}$ : 离开点$i_{L_f}$时的剩余飞行距离
+  \item $a_{L_f}$ : 点$i_{L_f}$的到达时间
+  \item $t_{L_f}$ : 点$i_{L_f}$的最早服务开始时间
+  \item $O_{L_f}$ : 在点$i_{L_f}$处处于Open状态的Request的集合（一个订单状态为Open，指该订单被pick但未被delivery）
+  \item $S_{L_f}$ : 在点$i_{L_f}$处已经服务过的Request的集合
+\end{itemize}
+
+标号算法从初始编号$L_f = (0,0,0,E,0,0,\emptyset,\emptyset)$开始进行拓展。给定一个标号$L_f$，将一个新的节点$j\in V'$添加到路径$p(L_f)$的末尾可以得到一个新的路径，记为$p(L'_f)$。标号$L'_f$中的元素$i_{L'_f}=j$，元素$\bar{c}_{L'_f}=\bar{c}_{L_f}+\bar{c}_{ij}$，其余个元素与$L_f$中对应的元素有如下关系：
+
+\noindent\textbf{Case 1} 当$j\in V_P$，即当要拓展的点是客户取货点时，具体又分为以下两种情况：
+
+\noindent\textbf{Sub case 1.1} 当$i\in V_S\cup \{0\}$时，有：
+\begin{itemize}
+  \item $q_{L'_f} = q_{L_f} + 1$
+  \item $g_{L'_f} = g_{L_f} - d_{ij}$
+  \item $a_{L'_f} = a_{L_f} + t_{ij}$
+  \item $t_{L'_f} = \max\{t_{L_f} + t_{ij} , e_j\}$
+  \item $O_{L'_f} = O_{L_f}\cup \{j\} $
+  \item $S_{L'_f} = S_{L_f}$
+\end{itemize}
+
+\noindent\textbf{Sub case 1.2} 当$i\in V_P\cup V_D$时，有：
+\begin{itemize}
+  \item $q_{L'_f} = q_{L_f} + 1$
+  \item $g_{L'_f} = g_{L_f} - d_{ij}$
+  \item $a_{L'_f} = a_{L_f} + t_{ij} + s_i$
+  \item $t_{L'_f} = \max\{t_{L_f} + t_{ij} + s_i , e_j\}$
+  \item $O_{L'_f} = O_{L_f}\cup \{j\} $
+  \item $S_{L'_f} = S_{L_f}$
+\end{itemize}
+
+\noindent\textbf{Case 2} 当$j\in V_D$，即当要拓展的点是客户送货点时，具体又分为以下两种情况：
+
+\noindent\textbf{Sub case 2.1} 当$i\in V_S\cup \{0\}$时，有：
+\begin{itemize}
+  \item $q_{L'_f} = q_{L_f} - 1$
+  \item $g_{L'_f} = g_{L_f} - d_{ij}$
+  \item $a_{L'_f} = a_{L_f} + t_{ij}$
+  \item $t_{L'_f} = \max\{t_{L_f} + t_{ij} , e_j\}$
+  \item $O_{L'_f} = O_{L_f}\backslash \{j\} $
+  \item $S_{L'_f} = S_{L_f}\cup \{j-n\}$
+\end{itemize}
+
+\noindent\textbf{Sub case 2.2} 当$i\in V_P\cup V_D$时，有：
+\begin{itemize}
+  \item $q_{L'_f} = q_{L_f} - 1$
+  \item $g_{L'_f} = g_{L_f} - d_{ij}$
+  \item $a_{L'_f} = a_{L_f} + t_{ij} + s_i$
+  \item $t_{L'_f} = \max\{t_{L_f} + t_{ij} + s_i , e_j\}$
+  \item $O_{L'_f} = O_{L_f}\backslash \{j\} $
+  \item $S_{L'_f} = S_{L_f}\cup \{j-n\}$
+\end{itemize}
+
+\noindent\textbf{Case 3} 当$j\in V_S$，即当要拓展的点是公交车站点时，具体又分为以下两种情况：
+
+\noindent\textbf{Sub case 3.1} 当$i\in V_S\cup \{0\}$时，由于无人机可以选择搭乘公交车通过边$(i,j)$，也可以选择直接飞行通过边$(i,j)$，因此具体又可以分为如下：
+
+\noindent\textbf{Sub case 3.1.1} 当$c_{ij}^1 = 1$，即边$(i,j)$为可以飞行通过的边：
+\begin{itemize}
+  \item $q_{L'_f} = q_{L_f}$
+  \item $g_{L'_f} = g_{L_f} - d_{ij}$
+  \item $a_{L'_f} = a_{L_f} + t_{ij}$
+  \item $t_{L'_f} = \max\{t_{L_f} + t_{ij} , e_j\}$
+  \item $O_{L'_f} = O_{L_f}$
+  \item $S_{L'_f} = S_{L_f}$
+\end{itemize}
+
+\noindent\textbf{Sub case 3.1.2} 当$c_{ij}^2 = 1$，即边$(i,j)$为可以搭乘公交车通过的边：
+\begin{itemize}
+  \item $q_{L'_f} = q_{L_f}$
+  \item $g_{L'_f} = E$
+  \item $a_{L'_f} = a_{L_f} + t_{ij}$
+  \item $t_{L'_f} = \max\{t_{L_f} + t_{ij} , e_j\}$
+  \item $O_{L'_f} = O_{L_f}$
+  \item $S_{L'_f} = S_{L_f}$
+\end{itemize}
+
+\noindent\textbf{Sub case 3.2} 当$i\in V_P\cup V_D$时，有：
+\begin{itemize}
+  \item $q_{L'_f} = q_{L_f}$
+  \item $g_{L'_f} = g_{L_f} - d_{ij}$
+  \item $a_{L'_f} = a_{L_f} + t_{ij} + s_i$
+  \item $t_{L'_f} = \max\{t_{L_f} + t_{ij} + s_i , e_j\}$
+  \item $O_{L'_f} = O_{L_f} $
+  \item $S_{L'_f} = S_{L_f}$
+\end{itemize}
+
+在标号算法中，如果一个Label $L^1_f$支配另一个Label $L^2_f$，则可以从待拓展的Label集合中去除$L^2_f$，从而加速算法速度。对于本问题，我们有如下支配规则(Dominance rule)：
+
+\noindent\textbf{Proposition 1} Label $L^1_f$支配Label $L^2_f$时，有：
+\begin{alignat}{1}
+  i_{L^1_f}       & = i_{L^2_f}          \\
+  \bar{c}_{L^1_f} & \leq \bar{c}_{L^2_f} \\
+  g_{L^1_f}       & \geq g_{L^2_f}       \\
+  t_{L^1_f}       & \leq t_{L^2_f}       \\
+  S_{L^1_f}       & \subseteq S_{L^2_f}  \\
+  O_{L^1_f}       & = O_{L^2_f}
+\end{alignat}
+
+
+\subsection{初始解生成：基于改进A*算法的CW节约算法}
+本研究使用CW节约算法的基本框架来生成初始解。在CW算法的计算过程中，需要首先得到所有客户点之间的通行成本，然后在迭代过程中合并节约成本最多的两条路径。但是对于本研究所考虑的问题，由于同一个订单接送点之间的直线距离可能大于无人机的最大续航里程，因此无人机需要借助公交车来完成从一个客户取货点到送货点、从当前客户送货点到下一个要服务的顾客取货点之间、从无人机Depot到任一客户点之间的转移。因此两个客户点之间的直线距离并不是无人机的实际通行成本，需要一种准确的方法在考虑搭乘公交车、在不同公交车之间换乘的情况下计算无人机在两个客户点之间转移所需要经过的路径和实际成本。
+
+本研究选择使用改进的A*算法来计算无人机从点$i$到点$j$的路线与成本。A*算法通过结合实际路径成本（g成本）和到目标的估计成本来指导搜索，对于该问题可以有效找到两点之间的最短路径。相较于传统的A*算法，在本研究所考虑的问题中，无人机在搭乘公交车时需要按照公交车预定线路行驶，并且无人机存在续航里程限制，因此需要考虑上述两个因素的影响。所设计的A*算法使用数组(当前节点,路径列表,累计成本,剩余续航)表示无人机在一个节点处的状态，该状态数组不仅记录了无人机的线路、实际成本，也考虑了无人机的剩余续航里程。在传统A*算法的基础上，我们还对公交车线路进行了正向搜索与反向搜索，表示无人机搭乘公交车的情景。算法的具体流程如伪代码\ref{algo:Astar}所示。
+
+
+\begin{breakablealgorithm}
+  \renewcommand{\algorithmicrequire}{\textbf{Input:}}
+  \renewcommand{\algorithmicensure}{\textbf{Output:}}
+  \caption{公交网络最短路径算法A*}
+  \label{algo:Astar}
+  \begin{algorithmic}[1]
+    \Require instance data, 起始点start, 终点goal, 无人机续航E
+    \Ensure 两点间最短路径path, 路径对应成本cost
+    \State 初始化优先队列$queue$，初始化已访问节点集合$visited$，记录已访问节点及其对应成本
+    \State 创建起始状态节点$(start, [], 0, E)$，分别依次表示(当前节点,路径列表,累计成本,剩余续航)
+    \State 并加入$queue$，将起始点$start$加入$visited$，成本为0
+
+    \While{$queue$不为空}
+    \State 从$queue$中取出优先级最高的节点$current$
+    \State 获取当前位置$current$，路径$path$，实际成本$actualCost$，剩余续航$range$
+    \State path.append(current)
+
+    \If{$current == goal$}
+    \State \Return $(path, actualCost)$
+    \EndIf
+
+    \For{每条路线$route$ in $routes$}
+    \If{$current\in route$}
+    \State 探索下一个站点（正向）$neighbor$，计算距离$d$，新成本$newCost = actualCost + d$
+    \If{$neighbor\notin visited$或 $newCost$小于$visited$中$neighbor$对应成本}
+    \State 更新$visited$中$neighbor$对应成本为$newCost$
+    \State 创建新节点$(neighbor, path, newCost, E)$，加入$queue$
+    \EndIf
+
+    \State 探索上一个站点（反向）
+    \State \quad （步骤与正向探索类似）
+    \EndIf
+    \EndFor
+
+    \If{$range > 0$}
+    \For{每条路线$route$ in 所有不包含$current$的$routes$}
+    \For{$neighbor$ in $route$}
+    \State 计算换乘距离$interD$
+    \If{$interD \leq range$}
+    \State 换乘成本$interCost = interD * walkPenalty$
+    \State 新成本$newCost = actualCost + interCost$
+    \If{$neighbor\notin visited$ 或 $newCost$小于$visited$中$neighbor$对应成本}
+    \State 更新$visited$中$neighbor$对应成本为$newCost$
+    \State 创建新节点$(neighbor, path, newCost, range - interD)$，加入$queue$
+    \EndIf
+    \EndIf
+    \EndFor
+    \EndFor
+    \EndIf
+
+    \If{$range$大于等于当前节点到终点的距离}
+    \State 计算距离$d$，计算新成本$newCost = actualCost + d * walkPenalty$
+    \If{终点$goal$不在$visited$中 或 $newCost$小于$visited$中终点对应成本}
+    \State 更新$visited$中终点对应成本为$newCost$
+    \State 创建新节点$(goal, path, newCost, 0)$，加入$queue$
+    \EndIf
+    \EndIf
+    \EndWhile
+
+    \State \Return $(null, +\infty)$，表示未找到路径
+  \end{algorithmic}
+\end{breakablealgorithm}
+
+
+在使用A*算法计算得到无人机在$i,j$之间的通行路线与成本后，便可以使用CW节约算法的框架进行计算，得到符合要求的初始解。CW节约算法的具体流程如伪代码\ref{algo:cw}所示：
+
+\begin{breakablealgorithm}
+  \renewcommand{\algorithmicrequire}{\textbf{Input:}}
+  \renewcommand{\algorithmicensure}{\textbf{Output:}}
+  \caption{CW Savings Algorithm}
+  \label{algo:cw}
+  \begin{algorithmic}[1]
+    \Require 算例数据，A*算法计算得到的距离矩阵A\_start
+    \Ensure 初始路径集合
+    \Comment{ 生成初始路径集合routes}
+    \For{每一对 (P,D) 在 all\_orders 中}
+    \State route = A\_start(0, P) + A\_start(P, D) + A\_start(D, 0) \Comment{生成路径0->P->D->0}
+    \State routes.append(route)
+    \EndFor
+    \While{routes.size() > 无人机数量}
+    \State 计算routes中路径合并后的saving cost
+    \State 按照saving cost进行排序，选择saving cost最大的两条路径route\_i, route\_j进行合并
+    \State merge\_route = merge(route\_i, route\_j) \Comment{合并路径，得到0->P1->D1->P2->D2->0}
+    \If{merge\_route可行}
+    \State routes中移除route\_i和route\_j
+    \State routes中添加merge\_route
+    \Else
+    \State 选择次优的两条路径进行merge，其余步骤同step 8, 9, 10, 11
+    \EndIf
+    \EndWhile
+    \State \Return routes
+  \end{algorithmic}
+\end{breakablealgorithm}
+
+
+\subsection{算例预处理}
+
+在本研究中，如Section \ref{section1-1}中所述，我们根据不同班次、不同线路公交车的到达站点的时间，将同一个物理站点$i\in V_S$复制$n(i)$份虚拟节点，构建了虚拟网络$G' = (V' , A')$。通过这种处理方法，我们基于图$G'$所构建的数学模型能够准确描述出实际的问题场景。但是这种方法处理方法也存在弊端，会较大程度上增加算例的规模，并且虚拟网络的边$A'$中存在较多的unpromising edge（即该边不太可能出现在算法的最终解中）。
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{./Assets/draw 2.pdf}
+  \caption{原始网络$G$与虚拟网络$G'$对比}
+  \label{fig:dummy_network}
+\end{figure}
+
+以图\ref{fig:dummy_network}为例，图\ref{fig:dummy_network}的上半部分为原始网络，可以看到Delivery node与Station 3之间的距离小于无人机的Range，因此两点之间存在两条边（Station 3 $\longrightarrow$ Delivery node与Delivery node $\longrightarrow$ Station 3）。在构建虚拟网络$G'$之后，Station 3被复制了$n(i)$份，由于每一个虚拟Station 3节点的位置均相同，因此每一个虚拟Station 3节点到Delivery node之间的距离均小于无人机的Range，因此在虚拟网络中Delivery node与Station 3两点之间存在的边的数量变为$2\cdot n(i)$条。但是由于无人机在配送过程中只需要到达Delivery node一次即可完成配送，所以上述$2\cdot n(i)$条边只有2条会被最终解所使用，存在较多的边未出现在最优解之中。
+
+而边数量的增加会显著影响Label setting算法求解定价子问题的速度。如图\ref{fig:algo_overview}所示，在本研究中，我们将使用机器学习分类算法在读取算例数据后对算例中的边进行识别处理，将机器学习算法认为的unpromising edge设置为不连通，从而减少算例中边的数量，实现加快算法速度。
+
+
+
+具体而言，我们首先生成训练算例train instances，使用不考虑机器学习的算法对训练算例进行求解，得到每个算例对应的无人机飞行路径。然后对于这些算例，我们统计出算例中每一条边是否出现在最终解之中：如果一条边出现在最终解之中，我们则记录该边对应的值为1；否则，我们记录为0。这样我们便得到原始数据$(node\_i , node\_j , y)$，分别表示边的左端点$node\_i$、右端点$node\_j$、0-1目标值$y$。
+
+接下来我们对原始数据进行特征工程处理，提取出有价值的信息供机器学习模型训练。表\ref{feature}列出了我们所使用到的特征。然后，我们使用LightGBM机器学习分类模型进行训练数据，采用5折交叉验证的方式进行模型拟合。训练后的模型可以对算例中每一条边进行评估判断，输出得到一个概率水平$p\in [0,1]$：$p$值越大表示机器学习模型认为该边出现在最终解的概率越大，反之则越小。在实际操作中，我们设置分类阈值$\theta$来决定一条边是否被采用：具体而言，如果
+一条边$(i,j)$经过机器学习模型得到的概率$p_{ij}\leq \theta$，则设置$c_{ij}^1 = c_{ij}^2 = 0$，反之保持原值不变。我们在后续Section \ref{section3-2}对分类阈值$\theta$进行了分析。
+
+\begin{table}[htbp]
+  \centering
+  \caption{特征及其描述}
+  \label{feature}
+  \begin{tabular}{lp{11cm}}
+    \hline
+    特征                   & 描述                                                                \\
+    \hline
+    $edge\_distance$       & 边的长度                                                            \\
+    $depot\_to\_i$         & 无人机depot到左端点$node\_i$的距离                                  \\
+    $depot\_to\_j$         & 无人机depot到右端点$node\_j$的距离                                  \\
+    $i\_left\_timewindow$  & 左端点$node\_i$的左侧时间窗                                         \\
+    $i\_right\_timewindow$ & 左端点$node\_i$的右侧时间窗                                         \\
+    $j\_left\_timewindow$  & 右端点$node\_j$的左侧时间                                           \\
+    $i\_right\_timewindow$ & 右端点$node\_j$的右侧时间                                           \\
+    $edge\_type$           & 边的类型，若$c_{ij}^1 = 1$则取值为1，若$c_{ij}^2 = 1$则为2，否则为0 \\
+    $has\_customer$        & 两个端点中是否存在客户点，若存在则为1，否则为0                      \\
+    \hline
+    \multicolumn{2}{l}{\footnotesize 注1：长度变量均除以算例距离矩阵平均值进行归一化}            \\
+    \multicolumn{2}{l}{\footnotesize \quad 2：时间变量均除以Time horizon $T$进行归一化}          \\
+  \end{tabular}
+\end{table}
+
+接下来我们介绍模型的具体训练过程。首先我们随机生成了不同规模大小的算例，每一个规模的算例我们随机生成了5个，表\ref{train-instance}列出了算例的规模，其中\# Drone 、 \# Order、 \# Busline分别表示算例中无人机、订单、公交车线路的数量。然后，我们使用LightGBM模型，设置参数$n\_estimators=100 , class\_weight=balanced$进行训练。
+
+\begin{table}[htbp]
+  \centering
+  \caption{训练模型的算例规模}
+  \label{train-instance}
+  \begin{tabular}{lllllll}
+    \hline
+    算例 & Time horizon & \# Drone & \# Order & \# Busline & 平均节点数量 & 平均边数量 \\
+    \hline
+    1    & 60           & 2        & 4        & 1          & 94.8         & 1745.0     \\
+    2    & 80           & 4        & 7        & 2          & 221.0        & 8566.2     \\
+    3    & 90           & 5        & 10       & 3          & 432.0        & 24279.2    \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Computational Experiments}
+
+在本节中，我们使用随机生成的算例，对比Gurobi与所设计的算法的表现，同时也比较算法在不同机器学习分类阈值$\theta$下的表现。
+
+\subsection{Gurobi与算法对比}
+首先，我们在不使用机器学习模型对算例进行预处理的情况下比较所设计的算法与Gurobi在求解时间和求解质量上的表现。我们随机生成了50\_1\_1\_1、60\_1\_2\_1、70\_2\_4\_1规模大小的算例各5个，然后分别使用Python调用Gurobi 11.0.0以及Java编写的求解算法进行求解。我们将Gurobi的求解时间设置为300秒，结果如表\ref{tab:gurobi_vs_algo}所示，其中Gurobi对应的两列表示Gurobi在300秒内求解得到的最优目标值以及对应求解时间，如果Gurobi未能在300秒内求解完成，则对应的目标值为-。Proposed Algorithm中的四列分别依次记录了所设计的算法求解得到的最终值、最终值与Gurobi最优值之间的Gap、所需时间、时间与Gurobi求解时间之间的Gap。其中Gap的计算方法为$Gap_{x}=(Gurobi_x - Algo_x ) / Gurobi_x\times 100\%,x\in\{obj , time\}$。从结果中可以发现，对于所有算例，所提出的算法的求解时间均明显优于Gurobi，并且算法得到的最终值与Gurobi求解得到的最优值相等。
+
+\begin{table}[htbp]
+  \caption{Gurobi与算法对比}
+  \centering
+  \label{tab:gurobi_vs_algo}
+  \begin{tabular}{cccccclcc}
+    \hline
+                   & \multicolumn{2}{c}{Gurobi} &        & \multicolumn{5}{c}{Proposed Algorithm}                                          \\ \cline{2-3} \cline{5-6} \cline{8-9}
+    Instance       & Obj Value                  & Time   &                                        & Obj Value & Gap    &  & Time & Gap     \\ \hline
+    50\_1\_1\_1\_1 & 62.31                      & 32.38  &                                        & 62.31     & 0.00\% &  & 1.41 & 95.65\% \\
+    50\_1\_1\_1\_2 & 56.49                      & 3.73   &                                        & 56.49     & 0.00\% &  & 0.06 & 98.39\% \\
+    50\_1\_1\_1\_3 & 77.61                      & 18.01  &                                        & 77.61     & 0.00\% &  & 0.06 & 99.67\% \\
+    50\_1\_1\_1\_4 & 79.92                      & 4.25   &                                        & 79.92     & 0.00\% &  & 0.06 & 98.59\% \\
+    50\_1\_1\_1\_5 & 87.95                      & 7.81   &                                        & 87.95     & 0.00\% &  & 0.05 & 99.36\% \\
+    60\_1\_2\_1\_1 & 131.38                     & 300.00 &                                        & 131.38    & 0.00\% &  & 0.11 & 99.96\% \\
+    60\_1\_2\_1\_2 & 91.54                      & 13.62  &                                        & 91.54     & 0.00\% &  & 0.06 & 99.56\% \\
+    60\_1\_2\_1\_3 & 150.90                     & 26.54  &                                        & 150.90    & 0.00\% &  & 0.04 & 99.85\% \\
+    60\_1\_2\_1\_4 & 132.63                     & 300.00 &                                        & 132.63    & 0.00\% &  & 0.06 & 99.98\% \\
+    60\_1\_2\_1\_5 & 142.80                     & 300.00 &                                        & 142.80    & 0.00\% &  & 0.05 & 99.98\% \\
+    70\_2\_4\_1\_1 & -                          & 300.00 &                                        & 183.03    & -      &  & 0.21 & -       \\
+    70\_2\_4\_1\_2 & -                          & 300.00 &                                        & 237.46    & -      &  & 0.25 & -       \\
+    70\_2\_4\_1\_3 & -                          & 300.00 &                                        & 195.78    & -      &  & 0.14 & -       \\
+    70\_2\_4\_1\_4 & -                          & 300.00 &                                        & 338.19    & -      &  & 0.25 & -       \\
+    70\_2\_4\_1\_5 & -                          & 300.00 &                                        & 193.12    & -      &  & 0.22 & -       \\ \hline
+  \end{tabular}
+\end{table}
+
+\subsection{不同分类阈值$\theta$下算法对比}
+\label{section3-2}
+然后我们分析LightGBM机器学习分类模型预处理算例对所设计的算法求解时间与求解质量的影响。在该部分，我们随机生成了60\_2\_4\_1、70\_3\_6\_2、80\_4\_8\_2、90\_5\_10\_3规模大小的算例各10个，然后分别在不考虑机器学习模型（Baseline）、将机器学习分类模型的分类阈值$\theta$设置为0.1、0.2、0.3、0.4、0.5、0.6、0.7的情况下进行求解。表\ref{tab:different_threshold}和表\ref{tab:different_threshold_time}分别展示了不同阈值$\theta$下算法求解得到的最终目标值和求解所需时间的差异，其中如果算法在当前阈值下没有找到可行解，我们将其目标值与时间设置为-1。我们在最后一列$\theta^*$列给出了随着阈值逐步增大，最终解的目标值首次超过Baseline目标值时对应的阈值。例如，对于Instance ID为60\_2\_4\_1\_1的算例，Baseline下的目标值为198.6，随着阈值$\theta$的增大，当$\theta=0.1$和$0.2$时，对应的目标值与Baseline相等，但是当$\theta$进一步增大到$0.3$时对应目标值$198.7>198.6$，因此我们将60\_2\_4\_1\_1算例对应的$\theta^*$设置为0.3。
+
+对结果进行简单分析我们可以发现，对于小规模算例（即大小为60\_2\_4\_1的算例），当使用机器学习进行算例预处理时，无论阈值$\theta$取何值，算法的求解时间均要高于Baseline的求解时间，此时调用模型的过程所消耗的时间大于算例规模变小所节省的算法求解时间，并且随着$\theta$的增大，算法最终解的目标值逐渐变差，甚至无解。因此对于规模大小为60\_2\_4\_1的算例，不调用机器学习模型进行算例预处理更优。对于规模大于60\_2\_4\_1的算例，随着阈值$\theta$的增大，算法求解时间均逐渐小于Baseline，此时我们分析不同算例规模下$\theta^*$的差异。由于同一个规模下的算例在节点数量、边的数量上也存在较大内部差异，而本算法主要涉及到边的选择，因此我们使用算例中边的数量的自然对数（$ln\_size$）来衡量算例的大小。我们按照$ln\_size$进行分箱，绘制出了$\theta^*$关于分箱变量的箱线图，如图\ref{fig:box_plot}所示。根据图\ref{fig:box_plot}，我们可以粗略看出随着算例规模的增大，$\theta^*$呈现下降趋势。然后我们计算每个分箱中的$\theta^*$的平均值，表\ref{tab:avg_box}中的结果页表明随着算例规模的增大，最优的分类阈值$\theta^*$也逐渐减小。
+
+\begin{table}[htbp]
+  \caption{每个分箱下$\theta^*$的平均值}
+  \centering
+  \label{tab:avg_box}
+  \begin{tabular}{cc}
+    \hline
+    算例大小$ln\_size$ & 分类阈值$\theta^*$的均值 \\ \hline
+    (8.404, 9.071{]}   & 0.35                     \\
+    (9.071, 9.737{]}   & 0.30                     \\
+    (9.737, 10.402{]}  & 0.26                     \\ \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \caption{不同阈值下算法求解得到的最终值}
+  \centering
+  \label{tab:different_threshold}
+  \scalebox{0.8}{
+    \begin{tabular}{cccccccccc}
+      \hline
+                       & Obj value & \multicolumn{7}{c}{Threshold} &                                                            \\ \cline{3-9}
+      Instance ID      & Baseline  & 0.1                           & 0.2   & 0.3   & 0.4   & 0.5   & 0.6   & 0.7   & $\theta^*$ \\ \hline
+      60\_2\_4\_1\_1   & 198.6     & 198.6                         & 198.6 & 198.7 & 198.7 & 199.4 & 199.5 & 200.3 & 0.3        \\
+      60\_2\_4\_1\_2   & 161.6     & 161.6                         & 161.6 & 161.6 & 161.6 & 161.6 & 161.6 & 161.6 & 0.7        \\
+      60\_2\_4\_1\_3   & 223.5     & 223.5                         & 223.5 & 223.8 & 223.8 & 223.8 & 223.8 & 223.8 & 0.3        \\
+      60\_2\_4\_1\_4   & 365.9     & 365.9                         & 365.9 & 365.9 & 366.4 & 366.4 & 366.4 & 366.4 & 0.4        \\
+      60\_2\_4\_1\_5   & 198.8     & 198.8                         & 198.8 & 198.8 & 198.8 & 203.4 & 203.4 & 203.4 & 0.5        \\
+      60\_2\_4\_1\_6   & 236.3     & 236.3                         & 236.3 & 236.3 & 236.3 & 236.3 & -1    & -1    & 0.6        \\
+      60\_2\_4\_1\_7   & 242.6     & 242.6                         & 242.6 & 242.6 & 242.6 & 242.6 & 242.6 & 242.6 & 0.7        \\
+      60\_2\_4\_1\_8   & 183.6     & 183.6                         & 183.6 & 183.6 & 183.6 & 183.6 & 183.6 & 183.6 & 0.7        \\
+      60\_2\_4\_1\_9   & 238.4     & 238.4                         & 238.4 & 240.3 & 240.3 & 240.3 & 240.3 & 240.3 & 0.3        \\
+      60\_2\_4\_1\_10  & 357       & 357                           & 360.5 & 360.5 & 360.5 & 360.5 & 360.5 & 360.5 & 0.2        \\
+      70\_3\_6\_2\_1   & 258       & 258                           & 258   & 258   & 258   & 258   & 258.2 & 304.8 & 0.6        \\
+      70\_3\_6\_2\_2   & 415.9     & 415.9                         & 419.2 & 423.4 & 466   & 466   & 473.1 & 521.5 & 0.2        \\
+      70\_3\_6\_2\_3   & 404.7     & 420.3                         & 421.4 & 421.4 & 421.4 & 423.4 & 457.8 & 554.3 & 0.1        \\
+      70\_3\_6\_2\_4   & 393.8     & 400.3                         & 408.6 & 435   & 437.6 & 441.5 & 445.3 & -1    & 0.1        \\
+      70\_3\_6\_2\_5   & 374.4     & 374.4                         & 374.4 & 374.3 & 374.3 & 376.8 & 385.5 & -1    & 0.3        \\
+      70\_3\_6\_2\_6   & 467.5     & 467.5                         & 467.5 & 467.5 & 467.5 & 467.5 & 512.3 & 577.7 & 0.6        \\
+      70\_3\_6\_2\_7   & 364.3     & 365.5                         & 366.7 & 371.3 & 371.3 & 371.3 & 381.7 & -1    & 0.1        \\
+      70\_3\_6\_2\_8   & 353.8     & 365.5                         & 395.8 & 395.8 & 397.2 & 402.4 & 442.4 & 459.1 & 0.1        \\
+      70\_3\_6\_2\_9   & 521.7     & 521.7                         & 521.7 & 521.7 & 521.7 & 523.4 & 534.6 & -1    & 0.5        \\
+      70\_3\_6\_2\_10  & 320.1     & 320.1                         & 320.1 & 320.1 & 320.1 & 320.1 & 320.1 & 313.9 & 0.7        \\
+      80\_4\_8\_2\_1   & 504.4     & 511.9                         & 511.9 & 511.9 & 518.3 & 521.6 & 557.5 & 596.6 & 0.1        \\
+      80\_4\_8\_2\_2   & 413.1     & 413.1                         & 413.1 & 413.1 & 413.1 & 413.1 & 414   & 414.2 & 0.6        \\
+      80\_4\_8\_2\_3   & 508.2     & 508.2                         & 508.2 & 508.2 & 508.2 & 508.2 & 508.2 & 518.8 & 0.7        \\
+      80\_4\_8\_2\_4   & 372.6     & 372.6                         & 372.6 & 372.6 & 372.6 & 372.6 & 406.6 & 473.5 & 0.6        \\
+      80\_4\_8\_2\_5   & 538.5     & 538.6                         & 538.6 & 540.4 & 540.4 & 540.4 & 540.8 & 541.5 & 0.1        \\
+      80\_4\_8\_2\_6   & 413.5     & 416.4                         & 428.4 & 432.6 & 432.6 & 454   & 461.9 & 527.8 & 0.1        \\
+      80\_4\_8\_2\_7   & 569       & 569                           & 569   & 581.3 & 585.4 & 599   & 602.6 & 602.6 & 0.3        \\
+      80\_4\_8\_2\_8   & 480.3     & 480.3                         & 481.5 & 481.5 & 485.4 & 493.7 & 509.1 & 509.9 & 0.2        \\
+      80\_4\_8\_2\_9   & 457.8     & 459.8                         & 466.5 & 477.7 & 477.7 & 481.7 & 481.7 & 502.1 & 0.1        \\
+      80\_4\_8\_2\_10  & 374.7     & 374.7                         & 374.7 & 374.7 & 374.7 & 374.7 & 380.8 & 380.8 & 0.6        \\
+      90\_5\_10\_3\_1  & 770       & 770                           & 771   & 771   & 772.7 & 771.6 & 847.5 & -1    & 0.2        \\
+      90\_5\_10\_3\_2  & 725.6     & 725.6                         & 727   & 729.3 & 729.3 & 738.5 & 756.7 & 868.1 & 0.2        \\
+      90\_5\_10\_3\_3  & 531.9     & 531.9                         & 534   & 538.1 & 538.1 & 542.5 & 543.5 & 543.5 & 0.2        \\
+      90\_5\_10\_3\_4  & 532.6     & 537.3                         & 537.3 & 537.3 & 537.3 & 541.4 & 579.3 & 598.1 & 0.1        \\
+      90\_5\_10\_3\_5  & 586.5     & 586.5                         & 586.5 & 586.5 & 587.4 & 602.4 & 612.2 & -1    & 0.4        \\
+      90\_5\_10\_3\_6  & 794.5     & 794.5                         & 794.5 & 794.5 & 794.5 & 812.2 & 838.3 & -1    & 0.5        \\
+      90\_5\_10\_3\_7  & 529.5     & 530.3                         & 530.3 & 534   & 534   & 535.5 & 535.5 & 563.5 & 0.1        \\
+      90\_5\_10\_3\_8  & 654.2     & 652.9                         & 650.7 & 654.5 & 659   & 676.1 & 689.9 & 785.6 & 0.1        \\
+      90\_5\_10\_3\_9  & 633.3     & 633.3                         & 633.3 & 633.3 & 633.3 & 633.3 & 633.3 & 636.8 & 0.7        \\
+      90\_5\_10\_3\_10 & 456.3     & 457.4                         & 457.7 & 461.9 & 463   & 465.7 & 469.6 & 470.2 & 0.1        \\ \hline
+    \end{tabular}
+  }
+\end{table}
+
+
+\begin{table}[htbp]
+  \caption{不同阈值下算法求解时间对比}
+  \centering
+  \label{tab:different_threshold_time}
+  \scalebox{0.8}{
+    \begin{tabular}{ccccccccc}
+      \hline
+                       & Time(s)  & \multicolumn{7}{c}{Threshold}                                                     \\ \cline{3-9}
+      Instance ID      & Baseline & 0.1                           & 0.2    & 0.3    & 0.4    & 0.5    & 0.6   & 0.7   \\ \hline
+      60\_2\_4\_1\_1   & 0.12     & 0.15                          & 0.15   & 0.16   & 0.14   & 0.16   & 0.14  & 0.13  \\
+      60\_2\_4\_1\_2   & 0.1      & 0.14                          & 0.14   & 0.14   & 0.13   & 0.13   & 0.1   & 0.1   \\
+      60\_2\_4\_1\_3   & 0.05     & 0.11                          & 0.11   & 0.11   & 0.11   & 0.11   & 0.1   & 0.1   \\
+      60\_2\_4\_1\_4   & 0.05     & 0.11                          & 0.11   & 0.11   & 0.11   & 0.1    & 0.1   & 0.1   \\
+      60\_2\_4\_1\_5   & 0.06     & 0.11                          & 0.11   & 0.11   & 0.11   & 0.1    & 0.1   & 0.1   \\
+      60\_2\_4\_1\_6   & 0.08     & 0.14                          & 0.15   & 0.14   & 0.13   & 0.12   & -1    & -1    \\
+      60\_2\_4\_1\_7   & 0.05     & 0.11                          & 0.11   & 0.11   & 0.11   & 0.11   & 0.11  & 0.1   \\
+      60\_2\_4\_1\_8   & 0.07     & 0.14                          & 0.13   & 0.13   & 0.13   & 0.12   & 0.09  & 0.09  \\
+      60\_2\_4\_1\_9   & 0.08     & 0.13                          & 0.14   & 0.11   & 0.11   & 0.11   & 0.11  & 0.11  \\
+      60\_2\_4\_1\_10  & 0.06     & 0.12                          & 0.12   & 0.12   & 0.11   & 0.11   & 0.11  & 0.11  \\
+      70\_3\_6\_2\_1   & 0.48     & 0.46                          & 0.47   & 0.44   & 0.41   & 0.4    & 0.31  & 0.35  \\
+      70\_3\_6\_2\_2   & 0.67     & 0.69                          & 0.72   & 0.59   & 0.46   & 0.44   & 0.34  & 0.22  \\
+      70\_3\_6\_2\_3   & 0.92     & 0.9                           & 0.72   & 0.69   & 0.55   & 0.5    & 0.4   & 0.17  \\
+      70\_3\_6\_2\_4   & 0.83     & 0.91                          & 0.74   & 0.84   & 0.57   & 0.42   & 0.42  & -1    \\
+      70\_3\_6\_2\_5   & 3.19     & 2.82                          & 3.16   & 2.19   & 2.33   & 2.27   & 2.33  & -1    \\
+      70\_3\_6\_2\_6   & 0.76     & 0.8                           & 0.65   & 0.61   & 0.56   & 0.43   & 0.67  & 0.3   \\
+      70\_3\_6\_2\_7   & 0.69     & 0.59                          & 0.46   & 0.56   & 0.5    & 0.43   & 0.33  & -1    \\
+      70\_3\_6\_2\_8   & 0.39     & 0.44                          & 0.34   & 0.32   & 0.38   & 0.28   & 0.2   & 0.15  \\
+      70\_3\_6\_2\_9   & 0.92     & 0.8                           & 0.8    & 0.71   & 0.62   & 0.6    & 0.62  & -1    \\
+      70\_3\_6\_2\_10  & 3.3      & 2.32                          & 1.99   & 2.21   & 2.06   & 1.78   & 1.43  & 1.21  \\
+      80\_4\_8\_2\_1   & 2.45     & 1.57                          & 1.25   & 1.2    & 0.83   & 0.75   & 0.38  & 0.22  \\
+      80\_4\_8\_2\_2   & 20.62    & 11.45                         & 11.37  & 9.53   & 5.3    & 4.75   & 4     & 1.45  \\
+      80\_4\_8\_2\_3   & 10.81    & 8.44                          & 7.33   & 6.95   & 4.09   & 3.81   & 2.63  & 1.51  \\
+      80\_4\_8\_2\_4   & 5.65     & 3.35                          & 2.77   & 2.96   & 2.15   & 1.53   & 0.91  & 0.5   \\
+      80\_4\_8\_2\_5   & 15.69    & 9.7                           & 8.6    & 10.11  & 8.55   & 5.81   & 4.21  & 3.55  \\
+      80\_4\_8\_2\_6   & 2.86     & 1.71                          & 1.63   & 1.41   & 1.2    & 1.05   & 0.64  & 0.26  \\
+      80\_4\_8\_2\_7   & 5.19     & 3.77                          & 3.33   & 2.83   & 2.22   & 1.09   & 0.9   & 0.31  \\
+      80\_4\_8\_2\_8   & 6.6      & 3.9                           & 3.04   & 3.11   & 2.92   & 1.3    & 0.89  & 0.7   \\
+      80\_4\_8\_2\_9   & 6.2      & 3.4                           & 2.6    & 3.3    & 3.82   & 3.36   & 2.21  & 2.28  \\
+      80\_4\_8\_2\_10  & 9.07     & 5.85                          & 5.16   & 4.53   & 4.25   & 3.33   & 1.97  & 1.48  \\
+      90\_5\_10\_3\_1  & 98.05    & 53.92                         & 46.58  & 40.27  & 26.51  & 30.55  & 13.21 & -1    \\
+      90\_5\_10\_3\_2  & 65.66    & 35.11                         & 30.17  & 24.99  & 22.86  & 16.86  & 5.38  & 5.11  \\
+      90\_5\_10\_3\_3  & 999.35   & 334.58                        & 270.18 & 234.6  & 191.39 & 126.92 & 47.47 & 30.3  \\
+      90\_5\_10\_3\_4  & 438.49   & 168.31                        & 132.4  & 101.71 & 77.38  & 51.62  & 32.89 & 12.96 \\
+      90\_5\_10\_3\_5  & 291.93   & 124.52                        & 120.39 & 70.06  & 73.01  & 73.36  & 16.05 & -1    \\
+      90\_5\_10\_3\_6  & 171.17   & 84.87                         & 69.65  & 56.3   & 36.4   & 21.18  & 4.85  & -1    \\
+      90\_5\_10\_3\_7  & 359.76   & 139.99                        & 124.53 & 101.38 & 72.77  & 51.73  & 25.98 & 14.53 \\
+      90\_5\_10\_3\_8  & 274.9    & 131.49                        & 114.48 & 100.41 & 71.43  & 43.61  & 21.72 & 25.74 \\
+      90\_5\_10\_3\_9  & 53.03    & 25.27                         & 21.81  & 19.54  & 15.52  & 10.04  & 8.41  & 5.55  \\
+      90\_5\_10\_3\_10 & 281.04   & 177.94                        & 126.42 & 104.58 & 310.98 & 247.21 & 78.61 & 56.29 \\ \hline
+    \end{tabular}
+  }
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{./Assets/boxplot.pdf}
+  \caption{$\theta^*$在每个分箱中的箱线图}
+  \label{fig:box_plot}
+\end{figure}
+
+
+%----------------------------------------------------------------------------------------
+%	BIBLIOGRAPHY
+%----------------------------------------------------------------------------------------
+\newpage
+\bibliographystyle{unsrt}
+% \nocite{*} %显示所有文献
+\bibliography{references.bib}
+
+\newpage
+\appendix
+\section{Appedndix A : Model Selection}
+\label{section-a}
+在本节中我们比较了不同机器学习模型的处理对算法的影响。
+\begin{table}[htbp]
+  \caption{不同机器学习模型对算法求解的影响}
+  \centering
+  \label{tab:choose_model}
+  \scalebox{0.8}{
+    \begin{tabular}{crrrrrrrrrrrrrr}
+      \hline
+                         & \multicolumn{2}{c}{Baseline} & \multicolumn{1}{l}{} & \multicolumn{2}{c}{LightGBM} & \multicolumn{1}{l}{} & \multicolumn{2}{c}{LR} & \multicolumn{1}{l}{} & \multicolumn{2}{c}{RF} & \multicolumn{1}{l}{} & \multicolumn{2}{c}{XGBoost}                                    \\ \cline{2-3} \cline{5-6} \cline{8-9} \cline{11-12} \cline{14-15}
+      Instance ID        & Time                         & Obj.                 &                              & Time                 & Obj.                   &                      & Time                   & Obj.                 &                             & Time & Obj.   &  & Time & Obj.   \\ \hline
+      MC\_50\_1\_1\_1\_1 & 0.29                         & 70.02                &                              & 0.12                 & 72.47                  &                      & 0.15                   & 70.02                &                             & -    & -      &  & -    & -      \\
+      MC\_50\_1\_1\_1\_2 & 0.07                         & 71.94                &                              & 0.11                 & 71.94                  &                      & 0.1                    & 71.94                &                             & 0.12 & 71.94  &  & 0.09 & 71.94  \\
+      MC\_50\_1\_1\_1\_3 & 0.1                          & 54.59                &                              & 0.12                 & 64.65                  &                      & 0.07                   & 54.59                &                             & -    & -      &  & -    & -      \\
+      MC\_70\_2\_4\_1\_1 & 0.26                         & 212.04               &                              & 0.24                 & 212.04                 &                      & 0.26                   & 212.04               &                             & -    & -      &  & -    & -      \\
+      MC\_70\_2\_4\_1\_2 & 0.29                         & 241.87               &                              & 0.35                 & 241.87                 &                      & 0.31                   & 241.87               &                             & -    & -      &  & -    & -      \\
+      MC\_70\_2\_4\_1\_3 & 0.53                         & 195.07               &                              & 0.4                  & 195.07                 &                      & 0.43                   & 195.07               &                             & 0.13 & 197.93 &  & 0.18 & 197.93 \\
+      MC\_80\_4\_8\_2\_1 & 29.11                        & 496.84               &                              & 12.49                & 498.12                 &                      & -                      & -                    &                             & -    & -      &  & -    & -      \\
+      MC\_80\_4\_8\_2\_2 & 10.76                        & 506.44               &                              & 4.82                 & 515.25                 &                      & -                      & -                    &                             & -    & -      &  & -    & -      \\
+      MC\_80\_4\_8\_2\_3 & 23.51                        & 498.82               &                              & 12.28                & 498.82                 &                      & 24.75                  & 498.82               &                             & 2.05 & 501.92 &  & 3.75 & 499.01 \\ \hline
+    \end{tabular}
+  }
+\end{table}
+
+%---------------------------------------------------------------------------------------
+\end{document}
+
