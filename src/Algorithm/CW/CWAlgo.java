@@ -1,14 +1,10 @@
 package Algorithm.CW;
 
-import Parameters.Data;
 import Parameters.ExtendGraph;
 import Problem.Node.TimeNode;
 import Problem.Route;
-import org.json.simple.parser.ParseException;
 
-import javax.script.ScriptException;
 import java.io.IOException;
-import java.sql.Time;
 import java.util.*;
 
 /**
@@ -34,11 +30,13 @@ public class CWAlgo {
                     {i+1 , i+1+this.extendGraph.orderNum},
                     {i+1+this.extendGraph.orderNum , 0}
             };
+            double remainingR = this.extendGraph.R;
             for (int j = 0; j < visit.length; j++) {
                 double[] start = this.extendGraph.allNode.get(visit[j][0]).getLocation();
                 double[] goal  = this.extendGraph.allNode.get(visit[j][1]).getLocation();
 
-                AStar.Result result = AStar.aStar(this.extendGraph.V_S_l , start , goal , this.extendGraph.R , 10);
+                AStar.Result result = AStar.aStar(this.extendGraph.V_S_l , start , goal , remainingR, this.extendGraph.R , 10);
+                remainingR = result.remainingR;
 
                 for(double[] path_node : result.path){
                     // my indexOf
@@ -75,9 +73,9 @@ public class CWAlgo {
                 double[] P2 = this.extendGraph.allNode.get(input_routes[j].throughOrder.get(input_routes[j].throughOrder.size()-1)).getLocation();
                 double[] O  = this.extendGraph.allNode.get(0).getLocation();
 
-                double saving = AStar.aStar(this.extendGraph.V_S_l , D1 , O , this.extendGraph.R , 10).distance +
-                        AStar.aStar(this.extendGraph.V_S_l , O , P2 , this.extendGraph.R , 10).distance -
-                        AStar.aStar(this.extendGraph.V_S_l , D1 , P2 , this.extendGraph.R , 10).distance;
+                double saving = AStar.aStar(this.extendGraph.V_S_l , D1 , O , this.extendGraph.R, this.extendGraph.R , 10).distance +
+                        AStar.aStar(this.extendGraph.V_S_l , O , P2 , this.extendGraph.R, this.extendGraph.R , 10).distance -
+                        AStar.aStar(this.extendGraph.V_S_l , D1 , P2 , this.extendGraph.R, this.extendGraph.R , 10).distance;
 
                 savings.put(Arrays.asList(i , j),  saving);
             }
@@ -193,12 +191,14 @@ public class CWAlgo {
             int v = merged_route.throughOrder.get(merged_route.throughOrder.size()-1);
             visit.add(new Integer[]{v + extendGraph.orderNum , 0});
 
+            double remainingR = extendGraph.R;
 
             for (int i = 0; i < visit.size(); i++) {
                 double[] start = this.extendGraph.allNode.get(visit.get(i)[0]).getLocation();
                 double[] goal  = this.extendGraph.allNode.get(visit.get(i)[1]).getLocation();
 
-                AStar.Result result = AStar.aStar(extendGraph.V_S_l , start , goal,  extendGraph.R , 10);
+                AStar.Result result = AStar.aStar(extendGraph.V_S_l , start , goal,  remainingR, extendGraph.R , 10);
+                remainingR = result.remainingR;
 
                 for(double[] path_node : result.path){
                     // my indexOf

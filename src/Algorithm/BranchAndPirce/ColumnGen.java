@@ -261,52 +261,21 @@ public class ColumnGen {
         return obj;
     }
 
-    public void initialRoute(ExtendGraph extendGraph , ArrayList<Route> routes){
-        String filePath = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\initial_solution.txt";
-        List<List<Integer>> allLines = new ArrayList<>();
-
-        try (BufferedReader br = new BufferedReader(new FileReader(filePath))) {
-            String line;
-            while ((line = br.readLine()) != null) {
-                List<Integer> numbers = new ArrayList<>();
-                String[] tokens = line.split(","); // 根据逗号分割
-                for (String token : tokens) {
-                    numbers.add(Integer.parseInt(token.trim())); // 将字符串转换为整数并添加到列表
-                }
-                allLines.add(numbers);
-
-
-                Route route = new Route();
-                for(int i = 0 ; i < numbers.size() ; i++){
-                    route.path.add(numbers.get(i));
-                    if(1<=numbers.get(i) && numbers.get(i) <= extendGraph.orderNum){
-                        route.throughOrder.add(numbers.get(i));
-                    }
-                    if(i != numbers.size()-1){
-                        route.distance += extendGraph.distanceMatExtend[numbers.get(i)][numbers.get(i+1)];
-                    }
-                }
-                routes.add(route);
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
 
 
     public static void main(String[] args) throws IloException, ScriptException, IOException, ParseException {
 
         double start = System.currentTimeMillis();
-        String instanceName = "40_2_2_1_65375";
+        String instanceName = "90_3_8_2_46398";
         String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + instanceName + ".json";
 
         ExtendGraph extendGraph = new ExtendGraph(path , -1 , "rf");
+//        extendGraph.R = 30;/
         ArrayList<Route> bestRoutes = new ArrayList<>();
         ColumnGen cg = new ColumnGen();
         double obj = cg.computeColGen(extendGraph , bestRoutes );
 
-        System.out.print("Obj :     " + obj);
-        System.out.println("      Time consumption:     " + (System.currentTimeMillis() - start) / 1000.0);
+        System.out.println("Obj : " + obj + "  Time consumption : " + (System.currentTimeMillis() - start) / 1000.0);
         for (Route bestRoute : bestRoutes)
             if (bestRoute.getQ() != 0)
                 System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);

@@ -1,10 +1,4 @@
 package Algorithm.CW;
-import Parameters.Data;
-import Parameters.ExtendGraph;
-import org.json.simple.parser.ParseException;
-
-import javax.script.ScriptException;
-import java.io.IOException;
 import java.util.*;
 
 /**
@@ -42,11 +36,11 @@ public class AStar {
     }
 
     // A* search function to find the shortest path between two points (start and goal)
-    public static Result aStar(List<List<double[]>> routes, double[] start, double[] goal, double R, double walkPenalty) {
+    public static Result aStar(List<List<double[]>> routes, double[] start, double[] goal, double startRemainingR, double maxR, double walkPenalty) {
         PriorityQueue<AStarNode> queue = new PriorityQueue<>(Comparator.comparingDouble(n -> n.getPriority(goal)));
         Map<String, Double> visited = new HashMap<>();
 
-        queue.add(new AStarNode(start, new ArrayList<>(), 0, R, 0));
+        queue.add(new AStarNode(start, new ArrayList<>(), 0, startRemainingR, 0));
 
         visited.put(Arrays.toString(start), 0.0);
 
@@ -62,7 +56,7 @@ public class AStar {
 
             // If we have reached the goal, return the path, the cost, and the total Euclidean distance
             if (Arrays.equals(current, goal)) {
-                return new Result(path, actualCost, totalEuclideanDistance);
+                return new Result(path, actualCost, totalEuclideanDistance, remainingWalkDistance);
             }
 
             // Explore neighbors (i.e., next stops in the same route or interchange stops)
@@ -78,7 +72,7 @@ public class AStar {
 
                         if (!visited.containsKey(Arrays.toString(neighbor)) || newCost < visited.get(Arrays.toString(neighbor))) {
                             visited.put(Arrays.toString(neighbor), newCost);
-                            queue.add(new AStarNode(neighbor, path, newCost, R, totalEuclideanDistance + euclideanDistance));
+                            queue.add(new AStarNode(neighbor, path, newCost, maxR, totalEuclideanDistance + euclideanDistance));
                         }
                     }
 
@@ -90,7 +84,7 @@ public class AStar {
 
                         if (!visited.containsKey(Arrays.toString(neighbor)) || newCost < visited.get(Arrays.toString(neighbor))) {
                             visited.put(Arrays.toString(neighbor), newCost);
-                            queue.add(new AStarNode(neighbor, path, newCost, R, totalEuclideanDistance + euclideanDistance));
+                            queue.add(new AStarNode(neighbor, path, newCost, maxR, totalEuclideanDistance + euclideanDistance));
                         }
                     }
                 }
@@ -125,12 +119,12 @@ public class AStar {
 
                 if (!visited.containsKey(Arrays.toString(goal)) || newCost < visited.get(Arrays.toString(goal))) {
                     visited.put(Arrays.toString(goal), newCost);
-                    queue.add(new AStarNode(goal, path, newCost, 0, totalEuclideanDistance + euclideanDistance));
+                    queue.add(new AStarNode(goal, path, newCost, remainingWalkDistance - euclideanDistance, totalEuclideanDistance + euclideanDistance));
                 }
             }
         }
 
-        return new Result(null, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+        return new Result(null, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.NaN);
     }
 
     // Utility function to check if an array contains a specific point
@@ -158,11 +152,13 @@ public class AStar {
         List<double[]> path;
         double cost;
         double distance;
+        double remainingR;
 
-        public Result(List<double[]> path, double cost, double distance) {
+        public Result(List<double[]> path, double cost, double distance, double remainingR) {
             this.path = path;
             this.cost = cost;
             this.distance = distance;
+            this.remainingR = remainingR;
         }
     }
 
