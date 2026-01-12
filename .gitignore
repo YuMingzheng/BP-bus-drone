@@ -1,5 +1,6 @@
 /BP-bus+drone.iml
 /out
 /.idea
-/.vscode
 /bin
+/out_check
+/out_test_single
