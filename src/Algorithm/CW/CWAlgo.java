@@ -229,9 +229,16 @@ public class CWAlgo {
     public Route[] cw_algo() throws IOException {
         Route[] routes = gen_initial_routes();
 
+
+//        Map<List<Integer> ,Double> savings = calculate_savings(routes);
+//        while(!savings.isEmpty() && savings.entrySet().stream().findFirst().get().getValue() > 0){
+//            savings = calculate_savings(routes);
+
         while(routes.length > this.extendGraph.droneNum){
             Map<List<Integer> ,Double> savings = calculate_savings(routes);
-//            System.out.println(savings);
+
+
+
 
             boolean flag = true;
             for (Map.Entry<List<Integer>, Double> entry : savings.entrySet()) {
@@ -257,6 +264,7 @@ public class CWAlgo {
             }
             if(flag){
                 throw new IOException("找不到初始解");
+//                break;
             }
         }
 
@@ -270,7 +278,7 @@ public class CWAlgo {
             for (TimeNode timeNode : route_path_extend) {
                 route_path_extend_index.add(extendGraph.allNodeExtend.indexOf(timeNode));
             }
-            route_path_extend_index.remove(route_path_extend_index.size()-1);
+            route_path_extend_index.removeLast();
             route_path_extend_index.add(extendGraph.nodeNumExtend-1);
             route.path = route_path_extend_index;
             routes_return[index] = route;

@@ -6,16 +6,13 @@ import Parameters.ExtendGraph;
 import Problem.Route;
 import ilog.concert.*;
 import ilog.cplex.IloCplex;
-import org.json.simple.parser.ParseException;
 
 import javax.script.ScriptException;
-import java.io.File;
-import java.io.IOException;
+import java.io.*;
+import java.lang.reflect.Array;
 import java.text.DecimalFormat;
 import java.util.*;
 import Problem.Node.*;
-import java.io.BufferedReader;
-import java.io.FileReader;
 
 /**
  * @author Yu Mingzheng
@@ -94,6 +91,7 @@ public class ColumnGen {
             CWAlgo cwAlgo = new CWAlgo(extendGraph);
             Route[] ini = cwAlgo.cw_algo();
             routes.addAll(Arrays.asList(ini));
+                System.out.println("Ini: CW find " + ini.length + " routes");
 //            System.out.println(Arrays.toString(ini));
 
             for(Route r : routes){
@@ -113,6 +111,24 @@ public class ColumnGen {
                 r.setDistance(cost);
             }
         }
+
+        // 只输出初始解
+//        if (true) {
+//            for(Route r : routes){
+//                //计算每一条路径的成本
+//                cost = 0.0;
+//                for (int j = 0; j < r.path.size() - 1 ; j++) {
+////                    if(extendGraph.c2[r.path.get(j)][r.path.get(j + 1)] == 1)
+////                        continue;
+//                    cost += extendGraph.distanceMatExtend[r.path.get(j)][r.path.get(j + 1)];
+//                }
+//                r.setDistance(cost);
+//
+//                r.setQ(1);
+//            }
+//            return 0;
+//        }
+        
 
         cplex.setOut(null);
         // ---------------------------------------------------------
@@ -152,6 +168,7 @@ public class ColumnGen {
             spprc.solve(lambda , routesSPPRC , pi2);
 
             if(!routesSPPRC.isEmpty()){
+                System.out.println("CG: SPPRC find " + routesSPPRC.size() + " routes");
                 for (Route r : routesSPPRC) {
                     ArrayList<Integer> route = r.getPath();
                     prevCity = route.get(1);
@@ -191,9 +208,6 @@ public class ColumnGen {
 //                System.out.print("\nCG Iter " + prevI + " Current cost: " + df.format(prevObj[prevI % 100]) + " " + routes.size()+ " routes   ");
 //                System.out.flush();
             }else{
-//                System.out.println("CG终止");
-
-
                 cplex = new IloCplex();
                 objFunc = cplex.addMinimize();
 
@@ -262,6 +276,7 @@ public class ColumnGen {
         cplex.end();
         return obj;
     }
+
     private static String edgeType(ExtendGraph extendGraph, int u, int v) {
         boolean fly = extendGraph.c1[u][v] == 1;
         boolean bus = extendGraph.c2[u][v] == 1;
@@ -277,7 +292,7 @@ public class ColumnGen {
         }
         if (fly) return "Fly";
         if (bus) return "Bus";
-        return "Other";
+        return "Wait";
     }
 
     private static double edgeTime(ExtendGraph extendGraph, int u, int v) {
@@ -288,10 +303,13 @@ public class ColumnGen {
         return dist / extendGraph.velD;
     }
 
-    private static void printRouteDetails(ExtendGraph extendGraph, Route r, int idx) {
+    private static ArrayList<String> printRouteDetails(ExtendGraph extendGraph, Route r, int idx) {
+        ArrayList<String> allOutput = new ArrayList<>();
         DecimalFormat df2 = new DecimalFormat("0.00");
         System.out.println("  路线 " + idx + " | Q: " + df2.format(r.getQ()) + " | 距离: " + df2.format(r.getDistance()) + " | served_order: " + r.throughOrder);
-        System.out.printf("    %-6s %-8s %-8s %-18s %-12s %-12s %-20s %-20s%n", "序", "起点", "终点", "类型", "距离", "时间", "起点时间窗", "终点时间窗");
+        System.out.printf("    %-6s %-8s %-12s %-8s %-12s %-18s %-12s %-12s %-20s %-20s%n", "序", "起点", "起点坐标", "终点", "终点坐标", "类型", "距离", "时间", "起点时间窗", "终点时间窗");
+        allOutput.add("路线 " + idx + " | Q: " + df2.format(r.getQ()) + " | 距离: " + df2.format(r.getDistance()) + " | served_order: " + r.throughOrder + "\r\n");
+        allOutput.add("%-6s %-8s %-12s %-8s %-12s %-18s %-12s %-12s %-20s %-20s%n".formatted("序", "起点", "起点坐标", "终点", "终点坐标", "类型", "距离", "时间", "起点时间窗", "终点时间窗"));
         double flyDist = 0.0;
         double busDist = 0.0;
         for (int i = 0; i < r.path.size() - 1; i++) {
@@ -300,24 +318,37 @@ public class ColumnGen {
             String type = edgeType(extendGraph, u, v);
             double dist = extendGraph.distanceMatExtend[u][v];
             double t = edgeTime(extendGraph, u, v);
-            if ("Fly".equals(type)) flyDist += dist;
+            if ("Fly".equals(type) || "Start(Fly)".equals(type) || "End(Fly)".equals(type)) flyDist += dist;
             if ("Bus".equals(type)) busDist += dist;
-            double[] twU = extendGraph.allNodeExtend.get(u).getTimeWindow();
-            double[] twV = extendGraph.allNodeExtend.get(v).getTimeWindow();
+            TimeNode nodeU = extendGraph.allNodeExtend.get(u);
+            TimeNode nodeV = extendGraph.allNodeExtend.get(v);
+            double[] twU = nodeU.getTimeWindow();
+            double[] twV = nodeV.getTimeWindow();
             String twUStr = "[" + df2.format(twU[0]) + "," + df2.format(twU[1]) + "]";
             String twVStr = "[" + df2.format(twV[0]) + "," + df2.format(twV[1]) + "]";
-            System.out.printf("    %-6d %-8d %-8d %-18s %-12s %-12s %-20s %-20s%n",
-                    i + 1, u, v, type, df2.format(dist), df2.format(t), twUStr, twVStr);
+            String coordU = "(" + df2.format(nodeU.getX()) + "," + df2.format(nodeU.getY()) + ")";
+            String coordV = "(" + df2.format(nodeV.getX()) + "," + df2.format(nodeV.getY()) + ")";
+            System.out.printf("    %-6d %-8d %-20s %-8d %-20s %-18s %-12s %-12s %-20s %-20s%n",
+                    i + 1, u, coordU, v, coordV, type, df2.format(dist), df2.format(t), twUStr, twVStr);
+            allOutput.add("%-6d %-8d %-20s %-8d %-20s %-18s %-12s %-12s %-20s %-20s%n".formatted(
+                    i + 1, u, coordU, v, coordV, type, df2.format(dist), df2.format(t), twUStr, twVStr));
         }
         System.out.println("    细分距离 | 飞行: " + df2.format(flyDist) + " | 公交: " + df2.format(busDist));
         System.out.println("    路径: " + r.path);
+        allOutput.add("细分距离 | 飞行: " + df2.format(flyDist) + " | 公交: " + df2.format(busDist) + "\r\n");
+        allOutput.add("路径: " + r.path + "\r\n");
+
+        return allOutput;
     }
 
     private static void printDetailedOutput(String instanceName, long elapsedMs, ExtendGraph extendGraph, ArrayList<Route> routes, double obj) {
         DecimalFormat df2 = new DecimalFormat("0.000000");
+        ArrayList<String> allOutput = new ArrayList<>();
         System.out.println("--------- " + instanceName + " --- ");
         System.out.println("  Obj: " + df2.format(obj));
         System.out.println("  耗时: " + (elapsedMs / 1000.0));
+        allOutput.add("Obj: " + df2.format(obj) + "\r\n");
+        allOutput.add("耗时: " + (elapsedMs / 1000.0) + "\r\n");
         int selected = 0;
         double totalSelectedDist = 0.0;
         for (Route r : routes) {
@@ -329,12 +360,22 @@ public class ColumnGen {
         System.out.println("  选中路线数: " + selected + " / " + routes.size());
         System.out.println("  选中路线总距离: " + new DecimalFormat("0.00").format(totalSelectedDist));
         int idx = 1;
+
         for (Route r : routes) {
             if (r.getQ() > 1e-6) {
-                printRouteDetails(extendGraph, r, idx++);
+                allOutput.addAll(printRouteDetails(extendGraph, r, idx++));
             }
         }
         System.out.println("  路径数: " + routes.size());
+
+        String allOutputStr = String.join("", allOutput);
+
+        // 将allOutputStr写到文件
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter( "instances_result/"+ instanceName + ".cg.result"))) {
+            writer.write(allOutputStr);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     private static String buildBusLinesJson(ExtendGraph extendGraph) {
@@ -643,13 +684,13 @@ public class ColumnGen {
 
 
 
-    public static void main(String[] args) throws IloException, ScriptException, IOException, ParseException {
+    public static void main(String[] args) throws IloException, ScriptException, IOException {
 
         double start = System.currentTimeMillis();
-        String instanceName = "90_3_8_2_46398";
-        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + instanceName + ".json";
+        String instanceName = "120_2_6_2_39461";
+        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances\\" + instanceName + ".json";
 
-        ExtendGraph extendGraph = new ExtendGraph(path , -1 , "rf");
+        ExtendGraph extendGraph = new ExtendGraph(path , -1 , "lgb");
         ArrayList<Route> bestRoutes = new ArrayList<>();
         ColumnGen cg = new ColumnGen();
         double obj = cg.computeColGen(extendGraph , bestRoutes );
@@ -667,11 +708,11 @@ public class ColumnGen {
 //        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\gurobi_algo_instance")) {
 //            System.out.print("---------" + file.getName() + " --- ");
 //            double start = System.currentTimeMillis();
-////            String instanceName = "60_2_4_1_4009";
-////            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\gurobi_algo_instance\\50_1_1_1_8545.json";
-////            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\threshold_instance\\" + instanceName + ".json";
-////            ExtendGraph extendGraph = new ExtendGraph(path , true);
-////            ExtendGraph extendGraph = new ExtendGraph(path , -1);
+//            String instanceName = "60_2_4_1_4009";
+//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\gurobi_algo_instance\\50_1_1_1_8545.json";
+//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\threshold_instance\\" + instanceName + ".json";
+//            ExtendGraph extendGraph = new ExtendGraph(path , true);
+//            ExtendGraph extendGraph = new ExtendGraph(path , -1);
 //            ExtendGraph extendGraph = new ExtendGraph("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\gurobi_algo_instance\\" + file.getName() , -1);
 //            ArrayList<Route> bestRoutes = new ArrayList<>();
 //            ColumnGen cg = new ColumnGen();
@@ -679,12 +720,14 @@ public class ColumnGen {
 //
 //            System.out.print("Obj :     " + obj);
 //            System.out.println("      Time consumption:     " + (System.currentTimeMillis() - start) / 1000.0);
-////        for (Route bestRoute : bestRoutes)
-////            if (bestRoute.getQ() != 0)
-////                System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
-////            System.out.println("  Path size: " + bestRoutes.size());
+//        for (Route bestRoute : bestRoutes)
+//            if (bestRoute.getQ() != 0)
+//                System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
+//            System.out.println("  Path size: " + bestRoutes.size());
 //        }
 
 
     }
+
+
 }

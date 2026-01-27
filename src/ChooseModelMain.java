@@ -3,7 +3,6 @@ import IO.IO;
 import Parameters.ExtendGraph;
 import Problem.Route;
 import ilog.concert.IloException;
-import org.json.simple.parser.ParseException;
 
 import javax.script.ScriptException;
 import java.io.File;
@@ -17,7 +16,7 @@ import java.util.List;
  * @description
  */
 public class ChooseModelMain {
-    public static void main(String[] args) throws ScriptException, IOException, ParseException, IloException {
+    public static void main(String[] args) throws ScriptException, IOException, IloException {
         String nameTemp = "50_1_1_1_26166";
         String pathTemp = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\choose_model_instance\\" + nameTemp + ".json";
         ExtendGraph temp = new ExtendGraph(pathTemp , 0.3 , "lgb");

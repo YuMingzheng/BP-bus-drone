@@ -6,7 +6,6 @@ import IO.ModelInputData;
 import Old.Parameters;
 import Problem.Node.Node;
 import Problem.Node.TimeNode;
-import org.json.simple.parser.ParseException;
 
 import javax.script.ScriptException;
 import java.io.IOException;
@@ -50,7 +49,7 @@ public class ExtendGraph {
     public int orderNum;
     public double velB;
     public double velD;
-    public double sTime = 0;
+    public double serviceTime;
     public double stopTime;
     public int droneNum;
     public double T;
@@ -63,7 +62,9 @@ public class ExtendGraph {
 
     public static Map<Node , List<TimeNode>> sameLocation;
 
-    public ExtendGraph(String path , double useModel , String modelName) throws ScriptException, IOException, ParseException {
+    public static int nodeNumExtendStatic = 2000;
+
+    public ExtendGraph(String path , double useModel , String modelName) throws ScriptException, IOException {
 
         Data data = new Data(path);
 
@@ -72,6 +73,7 @@ public class ExtendGraph {
         this.velB = data.velB;
         this.velD = data.velD;
         this.stopTime = data.stopTime;
+        this.serviceTime = data.stopTime; //  此处设置服务时间与公交车的停靠时间一致
         this.droneNum = data.droneNum;
         this.T = data.T;
         this.allNode = new ArrayList<>();
@@ -230,6 +232,7 @@ public class ExtendGraph {
         allNodeExtend.add(depot2TimeNode);
 
         this.nodeNumExtend = allNodeExtend.size();
+        nodeNumExtendStatic = nodeNumExtend;
 
         this.distanceMatExtend = new double[nodeNumExtend][nodeNumExtend];
         this.distanceMatExtendChange = new double[nodeNumExtend][nodeNumExtend];

@@ -62,6 +62,7 @@ public class SPPRC {
         unprocessedLabels.add(initialLabel);
 
         while(!unprocessedLabels.isEmpty()){
+//            System.out.println(" unprocessedLabels size : " + unprocessedLabels.size());
             /*
             【Step 1】选择一个要进行extend的label
              */
@@ -170,7 +171,7 @@ public class SPPRC {
                 if(duration < 0)
                     return ;
 
-                arrivalTime = currLabel.serviceTime + extendGraph.distanceMatExtend[currLabel.vertexId][nextVertexId] / extendGraph.velD + extendGraph.sTime;
+                arrivalTime = currLabel.serviceTime + extendGraph.distanceMatExtend[currLabel.vertexId][nextVertexId] / extendGraph.velD + extendGraph.serviceTime;
                 if(arrivalTime > extendGraph.timeWindowExtend.get(nextVertexId)[1])
                     return;
 
@@ -235,7 +236,7 @@ public class SPPRC {
                         if (duration < 0)
                             return;
 
-                        arrivalTime = currLabel.serviceTime + extendGraph.distanceMatExtend[currLabel.vertexId][nextVertexId] / extendGraph.velD + extendGraph.sTime;
+                        arrivalTime = currLabel.serviceTime + extendGraph.distanceMatExtend[currLabel.vertexId][nextVertexId] / extendGraph.velD + extendGraph.serviceTime;
                         if (arrivalTime > extendGraph.timeWindowExtend.get(nextVertexId)[1])
                             return;
 
@@ -317,7 +318,7 @@ public class SPPRC {
                 if (duration < 0)
                     return;
 
-                arrivalTime = currLabel.serviceTime + extendGraph.distanceMatExtend[currLabel.vertexId][nextVertexId] / extendGraph.velD + extendGraph.sTime;
+                arrivalTime = currLabel.serviceTime + extendGraph.distanceMatExtend[currLabel.vertexId][nextVertexId] / extendGraph.velD + extendGraph.serviceTime;
                 if (arrivalTime > extendGraph.timeWindowExtend.get(nextVertexId)[1])
                     return;
 

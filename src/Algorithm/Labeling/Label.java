@@ -2,6 +2,7 @@ package Algorithm.Labeling;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import Parameters.ExtendGraph;
 
 /**
  * @author Yu Mingzheng
@@ -45,8 +46,9 @@ public class Label {
 
     public boolean dominate(Label that){
         // TODO 对于到达终点的label，只比较cost
-//        if(that.vertexId == ExtendGraph.nodeNumExtendStatic-1)
-//            return false;
+        if(that.vertexId == ExtendGraph.nodeNumExtendStatic-1)
+            return this.cost <= that.cost;
+
 
         if(this.cost <= that.cost
             && this.duration >= that.duration

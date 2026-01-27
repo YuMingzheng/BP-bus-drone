@@ -9,8 +9,6 @@ import java.net.URL;
 import java.util.Arrays;
 
 import Parameters.ExtendGraph;
-import org.json.JSONObject;
-import org.json.simple.parser.ParseException;
 import javax.script.ScriptException;
 
 /**
@@ -61,8 +59,7 @@ public class CallModel {
                 while ((responseLine = br.readLine()) != null) {
                     response.append(responseLine.trim());
                 }
-                JSONObject jsonObject = new JSONObject(response.toString());
-                String predictionStr = jsonObject.getString("prediction");
+                String predictionStr = extractJsonValue(response.toString(), "prediction");
 
 
                 // 去掉字符串的中括号 "[]"
@@ -109,8 +106,7 @@ public class CallModel {
                 while ((responseLine = br.readLine()) != null) {
                     response.append(responseLine.trim());
                 }
-                JSONObject jsonObject = new JSONObject(response.toString());
-                String predictionStr = jsonObject.getString("prediction");
+                String predictionStr = extractJsonValue(response.toString(), "prediction");
                 double prediction = Double.parseDouble(predictionStr);
 
 
@@ -125,7 +121,7 @@ public class CallModel {
     }
 
 
-    public static void main(String[] args) throws ScriptException, IOException, ParseException {
+    public static void main(String[] args) throws ScriptException, IOException {
 
 //        double start = System.currentTimeMillis();
 //        ModelInputData[] modelInputData = new ModelInputData[1000];
@@ -152,5 +148,69 @@ public class CallModel {
         System.out.println("Method 1 : Time consumption: " + (System.currentTimeMillis() - start) / 1000.0);
 
 
+    }
+
+    /**
+     * 从形如 {"prediction":"..."} 或 {"prediction":123} 的 JSON 文本中提取 prediction 值。\n
+     * 这里实现的是“足够用于本项目”的轻量提取，避免依赖 org.json。\n
+     */
+    private static String extractJsonValue(String json, String key) {
+        if (json == null) {
+            throw new IllegalArgumentException("json is null");
+        }
+        String k = "\"" + key + "\"";
+        int idx = json.indexOf(k);
+        if (idx < 0) {
+            throw new IllegalArgumentException("key not found: " + key);
+        }
+        int colon = json.indexOf(':', idx + k.length());
+        if (colon < 0) {
+            throw new IllegalArgumentException("bad json: no ':' after key " + key);
+        }
+        int p = colon + 1;
+        while (p < json.length()) {
+            char c = json.charAt(p);
+            if (c == ' ' || c == '\n' || c == '\r' || c == '\t') {
+                p++;
+            } else {
+                break;
+            }
+        }
+        if (p >= json.length()) {
+            throw new IllegalArgumentException("bad json: missing value for key " + key);
+        }
+        char first = json.charAt(p);
+        if (first == '\"') {
+            StringBuilder sb = new StringBuilder();
+            p++;
+            boolean escape = false;
+            while (p < json.length()) {
+                char c = json.charAt(p++);
+                if (escape) {
+                    sb.append(c);
+                    escape = false;
+                    continue;
+                }
+                if (c == '\\') {
+                    escape = true;
+                    continue;
+                }
+                if (c == '\"') {
+                    return sb.toString();
+                }
+                sb.append(c);
+            }
+            throw new IllegalArgumentException("unterminated string for key " + key);
+        } else {
+            int end = p;
+            while (end < json.length()) {
+                char c = json.charAt(end);
+                if (c == ',' || c == '}' || c == '\n' || c == '\r') {
+                    break;
+                }
+                end++;
+            }
+            return json.substring(p, end).trim();
+        }
     }
 }

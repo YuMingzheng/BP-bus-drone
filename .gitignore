@@ -4,3 +4,8 @@
 /bin
 /out_check
 /out_test_single
+/instances
+/instances_result
+/.trae
+/.vscode
+*.html

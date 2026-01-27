@@ -148,11 +148,11 @@ public class AStar {
     }
 
     // Class to store the result (path, cost, and distance)
-    static class Result {
-        List<double[]> path;
-        double cost;
-        double distance;
-        double remainingR;
+    public static class Result {
+        public List<double[]> path;
+        public double cost;
+        public double distance;
+        public double remainingR;
 
         public Result(List<double[]> path, double cost, double distance, double remainingR) {
             this.path = path;

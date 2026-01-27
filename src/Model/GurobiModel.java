@@ -3,7 +3,6 @@ package Model;
 import Parameters.ExtendGraph;
 import Problem.Node.TimeNode;
 import com.gurobi.gurobi.*;
-import org.json.simple.parser.ParseException;
 
 import javax.script.ScriptException;
 import java.io.File;
@@ -20,13 +19,15 @@ import IO.IO;
  */
 public class GurobiModel {
 
-    public static void main(String[] args) throws ScriptException, IOException, ParseException {
+    public static void main(String[] args) throws ScriptException, IOException {
 
         GRBEnv env;
         for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance")) {
             System.out.print("---------" + file.getName() + " --- ");
-            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + file.getName();
-//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + "40_2_2_1_44478.json";
+//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + file.getName();
+//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + "40_1_2_1_81227.json";
+
+            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances\\70_2_3_1_71635.json";
             ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
             try {
                 // 创建Gurobi环境
@@ -207,7 +208,7 @@ public class GurobiModel {
                                 expr1.addConstant(distance_mat_extend[i][j] / extendGraph.velD);
                                 expr1.addConstant(-M);
                                 expr1.addTerm(M, x_ij_u[i][j][u]);
-                                expr1.addConstant(alpha_i[i] * extendGraph.stopTime);
+                                expr1.addConstant(alpha_i[i] * extendGraph.serviceTime);
                                 model.addConstr(a_i_u[j][u], GRB.GREATER_EQUAL, expr1, "arrival_time_1_" + i + "_" + j + "_" + u);
 
                                 GRBLinExpr expr2 = new GRBLinExpr();
@@ -215,7 +216,7 @@ public class GurobiModel {
                                 expr2.addConstant(distance_mat_extend[i][j] / extendGraph.velD);
                                 expr2.addConstant(M);
                                 expr2.addTerm(-M, x_ij_u[i][j][u]);
-                                expr2.addConstant(alpha_i[i] * extendGraph.stopTime);
+                                expr2.addConstant(alpha_i[i] * extendGraph.serviceTime);
                                 model.addConstr(a_i_u[j][u], GRB.LESS_EQUAL, expr2, "arrival_time_2_" + i + "_" + j + "_" + u);
                             }
 //                            if (c2[i][j] == 1) {
@@ -429,7 +430,7 @@ public class GurobiModel {
 
 
                 // 禁用求解过程输出
-                model.set(GRB.IntParam.OutputFlag, 0);
+//                model.set(GRB.IntParam.OutputFlag, 0);
                 // 设置求解时间限制为 300 秒
 //                model.set(GRB.DoubleParam.TimeLimit, 300);
 
@@ -912,7 +913,7 @@ public class GurobiModel {
                 System.out.println("Error code: " + e.getErrorCode() + ". " + e.getMessage());
             }
 
-//        break;
+        break;
         }
     }
 }

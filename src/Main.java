@@ -2,7 +2,6 @@ import Algorithm.BranchAndPirce.ColumnGen;
 import Problem.Route;
 import Parameters.ExtendGraph;
 import ilog.concert.IloException;
-import org.json.simple.parser.ParseException;
 import IO.IO;
 
 import javax.script.ScriptException;
@@ -19,7 +18,7 @@ import java.util.Map;
  * @description
  */
 public class Main {
-    public static void main(String[] args) throws ScriptException, IOException, ParseException, IloException {
+    public static void main(String[] args) throws ScriptException, IOException, IloException {
         List<File> files = IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\train_model_instance");
         for (File file : files) {
             String fileName = file.getName();

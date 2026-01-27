@@ -3,7 +3,6 @@ import IO.IO;
 import Parameters.ExtendGraph;
 import Problem.Route;
 import ilog.concert.IloException;
-import org.json.simple.parser.ParseException;
 
 import javax.script.ScriptException;
 import java.io.File;
@@ -18,7 +17,7 @@ import java.util.Objects;
  * @description
  */
 public class ThresholdMain {
-    public static void main(String[] args) throws ScriptException, IOException, ParseException, IloException {
+    public static void main(String[] args) throws ScriptException, IOException, IloException {
         List<File> files = IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\threshold_instance");
         double[] thresholds = new double[]{-1 , 0.01 , 0.1 , 0.2 , 0.3 , 0.4 , 0.5 , 0.6 , 0.7 , 0.8 , 0.9};
 

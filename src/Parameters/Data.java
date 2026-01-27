@@ -1,17 +1,13 @@
 package Parameters;
 
-import java.io.FileReader;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.*;
-import javax.script.ScriptEngine;
-import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 
 import Problem.Node.Node;
-import org.json.simple.JSONArray;
-import org.json.simple.JSONObject;
-import org.json.simple.parser.JSONParser;
-import org.json.simple.parser.ParseException;
 
 
 /**
@@ -37,126 +33,135 @@ public class Data {
     public List<List<double[]>> V_S_l;
     public double stopTime;
 
-    public Data(String filePath) throws IOException, ParseException, ScriptException {
-        JSONParser parser = new JSONParser();
-        JSONObject jsonObj = (JSONObject) parser.parse(new FileReader(filePath));
+    public Data(String filePath) throws IOException, ScriptException {
+        String content = new String(Files.readAllBytes(Paths.get(filePath)), StandardCharsets.UTF_8);
+        Object parsed = SimpleJson.parse(content);
+        if (!(parsed instanceof Map)) {
+            throw new IllegalArgumentException("Instance json root is not an object");
+        }
+        Map<String, Object> jsonObj = (Map<String, Object>) parsed;
 
-        ScriptEngineManager mgr = new ScriptEngineManager();
-        ScriptEngine engine = mgr.getEngineByName("JavaScript");
+        T = parseDoubleValue(jsonObj.get("T"));
+        droneNum = (int) parseDoubleValue(jsonObj.get("drone_num"));
+        orderNum = (int) parseDoubleValue(jsonObj.get("order_num"));
 
-//        T = parseDouble(jsonObj.get("T"), engine);
-//        droneNum = parseInt(jsonObj.get("drone_num"), engine);
-//        orderNum = parseInt(jsonObj.get("order_num"), engine);
-//        lineNum = parseInt(jsonObj.get("line_num"), engine);
-//        busIntv = parseDouble(jsonObj.get("bus_intv"), engine);
-//        velB = parseDouble(jsonObj.get("vel_b"), engine);
-//        velD = parseDouble(jsonObj.get("vel_d"), engine);
-//        R = parseDouble(jsonObj.get("R"), engine);
-//        resversRunIntv = parseDouble(jsonObj.get("resvers_runn_intv"), engine);
-//        stopTime = parseDouble(jsonObj.get("stop_time"), engine);
+        Object lineNumObj = jsonObj.get("line_num");
+        String lineNumStr = String.valueOf(lineNumObj);
+        this.lineNum = Integer.parseInt(lineNumStr.split(" ")[0]) * 2;
 
-        T = Double.parseDouble((String) jsonObj.get("T"));
-        droneNum = Integer.parseInt((String) jsonObj.get("drone_num"));
-        orderNum = Integer.parseInt((String) jsonObj.get("order_num"));
-        lineNum = Integer.parseInt(((String) jsonObj.get("line_num")).split(" ")[0]) * 2;
-        busIntv = Double.parseDouble((String) jsonObj.get("bus_intv"));
-        velB = Double.parseDouble((String) jsonObj.get("vel_b"));
-        velD = Double.parseDouble((String) jsonObj.get("vel_d"));
-        R = Double.parseDouble((String) jsonObj.get("R"));
-        resversRunIntv = Double.parseDouble((String) jsonObj.get("resvers_runn_intv"));
-        stopTime = Double.parseDouble((String) jsonObj.get("stop_time"));
+        busIntv = parseDoubleValue(jsonObj.get("bus_intv"));
+        velB = parseDoubleValue(jsonObj.get("vel_b"));
+        velD = parseDoubleValue(jsonObj.get("vel_d"));
+        R = parseDoubleValue(jsonObj.get("R"));
+        resversRunIntv = parseDoubleValue(jsonObj.get("resvers_runn_intv"));
+        stopTime = parseDoubleValue(jsonObj.get("stop_time"));
 
-        depot = new Node((String) jsonObj.get("depot"));
-        depot2 = new Node((String) jsonObj.get("depot2"));
+        depot = new Node(String.valueOf(jsonObj.get("depot")));
+        depot2 = new Node(String.valueOf(jsonObj.get("depot2")));
 
-        a = parse3DArray((String) jsonObj.get("a"));
+        a = parse3DArray(jsonObj.get("a"));
 
-        timeWindow = parse2DArray((String) jsonObj.get("time_window"));
+        timeWindow = parse2DArray(jsonObj.get("time_window"));
 
-        V_S_l = parse3DList((String) jsonObj.get("V_S_l"));
+        V_S_l = parse3DList(jsonObj.get("V_S_l"));
 
 
     }
 
-    private int parseInt(Object obj, ScriptEngine engine) throws ScriptException {
-        String str = obj.toString().replace("\"", "").trim();
-        return ((Number) engine.eval(str)).intValue();
-    }
 
-
-    private double parseDouble(Object obj, ScriptEngine engine) throws ScriptException {
-        String str = obj.toString().replace("\"", "").trim();
-        return ((Number) engine.eval(str)).doubleValue();
-    }
-
-
-    private double[][][] parse3DArray(String str) throws ScriptException {
-        // 解析字符串，如 "np.array([[[20, 70], [75, 50]]])"
-        str = str.replace("np.array(", "").replace(")", "").trim();
-        return parseJSONArray3D(str);
-    }
-
-    private double[][][] parseJSONArray3D(String str) {
-        JSONArray jsonArray = parseJSONArray(str);
-        double[][][] result = new double[jsonArray.size()][][];
-        for (int i = 0; i < jsonArray.size(); i++) {
-            JSONArray innerArray = (JSONArray) jsonArray.get(i);
-            result[i] = new double[innerArray.size()][];
-            for (int j = 0; j < innerArray.size(); j++) {
-                JSONArray innerInnerArray = (JSONArray) innerArray.get(j);
-                result[i][j] = new double[innerInnerArray.size()];
-                for (int k = 0; k < innerInnerArray.size(); k++) {
-                    result[i][j][k] = ((Number) innerInnerArray.get(k)).doubleValue();
+    private double[][][] parse3DArray(Object obj) {
+        Object parsed = normalizeArrayValue(obj);
+        if (!(parsed instanceof List)) {
+            throw new IllegalArgumentException("Field 'a' is not an array");
+        }
+        List<?> outer = (List<?>) parsed;
+        double[][][] result = new double[outer.size()][][];
+        for (int i = 0; i < outer.size(); i++) {
+            List<?> inner = (List<?>) outer.get(i);
+            result[i] = new double[inner.size()][];
+            for (int j = 0; j < inner.size(); j++) {
+                List<?> innerInner = (List<?>) inner.get(j);
+                double[] point = new double[innerInner.size()];
+                for (int k = 0; k < innerInner.size(); k++) {
+                    point[k] = parseDoubleValue(innerInner.get(k));
                 }
+                result[i][j] = point;
             }
         }
         return result;
     }
 
-    private List<double[]> parse2DArray(String str) {
-        // 解析字符串，如 "[[20, 25], [35, 40]]"
-        JSONArray jsonArray = parseJSONArray(str);
+    private List<double[]> parse2DArray(Object obj) {
+        Object parsed = normalizeArrayValue(obj);
+        if (!(parsed instanceof List)) {
+            throw new IllegalArgumentException("Field 'time_window' is not an array");
+        }
+        List<?> outer = (List<?>) parsed;
         List<double[]> result = new ArrayList<>();
-        for (Object obj : jsonArray) {
-            JSONArray innerArray = (JSONArray) obj;
-            double[] arr = new double[innerArray.size()];
-            for (int i = 0; i < innerArray.size(); i++) {
-                arr[i] = ((Number) innerArray.get(i)).doubleValue();
+        for (Object rowObj : outer) {
+            List<?> row = (List<?>) rowObj;
+            double[] arr = new double[row.size()];
+            for (int i = 0; i < row.size(); i++) {
+                arr[i] = parseDoubleValue(row.get(i));
             }
             result.add(arr);
         }
         return result;
     }
 
-    private List<List<double[]>> parse3DList(String str) {
-        // 解析字符串，如 "[[[30, 70],[40, 50],[60, 50],[70, 30]], ...]"
-        JSONArray jsonArray = parseJSONArray(str);
+    private List<List<double[]>> parse3DList(Object obj) {
+        Object parsed = normalizeArrayValue(obj);
+        if (!(parsed instanceof List)) {
+            throw new IllegalArgumentException("Field 'V_S_l' is not an array");
+        }
+        List<?> outer = (List<?>) parsed;
         List<List<double[]>> result = new ArrayList<>();
-        for (Object obj : jsonArray) {
-            JSONArray innerArray = (JSONArray) obj;
-            List<double[]> innerList = new ArrayList<>();
-            for (Object innerObj : innerArray) {
-                JSONArray pointArray = (JSONArray) innerObj;
-                double[] point = new double[pointArray.size()];
-                for (int i = 0; i < pointArray.size(); i++) {
-                    point[i] = ((Number) pointArray.get(i)).doubleValue();
+        for (Object lineObj : outer) {
+            List<?> line = (List<?>) lineObj;
+            List<double[]> points = new ArrayList<>();
+            for (Object ptObj : line) {
+                List<?> pt = (List<?>) ptObj;
+                double[] xy = new double[pt.size()];
+                for (int i = 0; i < pt.size(); i++) {
+                    xy[i] = parseDoubleValue(pt.get(i));
                 }
-                innerList.add(point);
+                points.add(xy);
             }
-            result.add(innerList);
+            result.add(points);
         }
         return result;
     }
 
-    private JSONArray parseJSONArray(String str) {
-        // 将字符串解析为JSONArray
-        JSONParser parser = new JSONParser();
-        try {
-            return (JSONArray) parser.parse(str);
-        } catch (ParseException e) {
-            e.printStackTrace();
-            return new JSONArray();
+    private Object normalizeArrayValue(Object obj) {
+        if (obj == null) {
+            return null;
         }
+        if (obj instanceof List) {
+            return obj;
+        }
+        if (obj instanceof String) {
+            String str = ((String) obj).trim();
+            if (str.startsWith("np.array(")) {
+                str = str.replace("np.array(", "");
+                if (str.endsWith(")")) {
+                    str = str.substring(0, str.length() - 1);
+                }
+                str = str.trim();
+            }
+            return SimpleJson.parse(str);
+        }
+        return SimpleJson.parse(String.valueOf(obj));
+    }
+
+    private double parseDoubleValue(Object obj) {
+        if (obj == null) {
+            throw new IllegalArgumentException("null numeric value");
+        }
+        if (obj instanceof Number) {
+            return ((Number) obj).doubleValue();
+        }
+        String s = String.valueOf(obj).trim();
+        return Double.parseDouble(s);
     }
 
 }
