@@ -33,7 +33,7 @@ public class Main {
 
             ArrayList<Route> bestRoutes = new ArrayList<>();
             ColumnGen cg = new ColumnGen();
-            double obj = cg.computeColGen(extendGraph , bestRoutes );
+            double obj = cg.computeColGen(extendGraph , bestRoutes, true );
 
 
 //            System.out.println("Obj : " + obj);

@@ -22,12 +22,11 @@ public class GurobiModel {
     public static void main(String[] args) throws ScriptException, IOException {
 
         GRBEnv env;
-        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance")) {
+        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2")) {
             System.out.print("---------" + file.getName() + " --- ");
-//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + file.getName();
-//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\branch_and_price_test_instance\\" + "40_1_2_1_81227.json";
+            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + file.getName();
 
-            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances\\70_2_3_1_71635.json";
+//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\50_2_3_1_12897.json";
             ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
             try {
                 // 创建Gurobi环境
@@ -430,7 +429,7 @@ public class GurobiModel {
 
 
                 // 禁用求解过程输出
-//                model.set(GRB.IntParam.OutputFlag, 0);
+                model.set(GRB.IntParam.OutputFlag, 0);
                 // 设置求解时间限制为 300 秒
 //                model.set(GRB.DoubleParam.TimeLimit, 300);
 
@@ -892,7 +891,7 @@ public class GurobiModel {
                                 "</body>\n" +
                                 "</html>";
 
-                        File htmlFile = new File("drone_route_visualization.html");
+                        File htmlFile = new File(file.getName().replace(".json", "") + "_drone_route_visualization.html");
                         java.io.FileWriter fw = new java.io.FileWriter(htmlFile);
                         fw.write(htmlContent);
                         fw.close();
@@ -913,7 +912,7 @@ public class GurobiModel {
                 System.out.println("Error code: " + e.getErrorCode() + ". " + e.getMessage());
             }
 
-        break;
+//        break;
         }
     }
 }

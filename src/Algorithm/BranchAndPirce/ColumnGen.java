@@ -14,6 +14,8 @@ import java.text.DecimalFormat;
 import java.util.*;
 import Problem.Node.*;
 
+import IO.IO;
+
 /**
  * @author Yu Mingzheng
  * @date 2024/9/26 20:11
@@ -39,7 +41,15 @@ public class ColumnGen {
         int getSize(){ return num; }
     }
 
-    public double computeColGen(ExtendGraph extendGraph , ArrayList<Route> routes) throws IloException, IOException {
+    /**
+     * @description: 列生成算法
+     * @param extendGraph: 扩展图
+     * @param routes: 初始路由
+     * @param useCGHeuristic: 是否使用列生成启发式，如果为true，那么在列生成迭代结束后强制求解一次整数规划的主问题，得到整数解；
+     *                      如果为false，那么返回松弛主问题的解
+     * @return: double 列生成算法的obj值
+     */
+    public double computeColGen(ExtendGraph extendGraph , ArrayList<Route> routes, boolean useCGHeuristic) throws IloException, IOException {
         int i, prevCity , city;
         double cost , obj;
         double[] pi , pi1 ;
@@ -168,7 +178,7 @@ public class ColumnGen {
             spprc.solve(lambda , routesSPPRC , pi2);
 
             if(!routesSPPRC.isEmpty()){
-                System.out.println("CG: SPPRC find " + routesSPPRC.size() + " routes");
+//                System.out.println("CG: SPPRC find " + routesSPPRC.size() + " routes");
                 for (Route r : routesSPPRC) {
                     ArrayList<Integer> route = r.getPath();
                     prevCity = route.get(1);
@@ -207,7 +217,7 @@ public class ColumnGen {
                 }
 //                System.out.print("\nCG Iter " + prevI + " Current cost: " + df.format(prevObj[prevI % 100]) + " " + routes.size()+ " routes   ");
 //                System.out.flush();
-            }else{
+            }else if (useCGHeuristic){
                 cplex = new IloCplex();
                 objFunc = cplex.addMinimize();
 
@@ -686,48 +696,41 @@ public class ColumnGen {
 
     public static void main(String[] args) throws IloException, ScriptException, IOException {
 
-        double start = System.currentTimeMillis();
-        String instanceName = "120_2_6_2_39461";
-        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances\\" + instanceName + ".json";
-
-        ExtendGraph extendGraph = new ExtendGraph(path , -1 , "lgb");
-        ArrayList<Route> bestRoutes = new ArrayList<>();
-        ColumnGen cg = new ColumnGen();
-        double obj = cg.computeColGen(extendGraph , bestRoutes );
-
-        System.out.println("Obj : " + obj + "  Time consumption : " + (System.currentTimeMillis() - start) / 1000.0);
-        for (Route bestRoute : bestRoutes)
-            if (bestRoute.getQ() != 0)
-                System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
-        System.out.println("  Path size: " + bestRoutes.size());
-
-        printDetailedOutput(instanceName + ".json", (long) (System.currentTimeMillis() - start), extendGraph, bestRoutes, obj);
-        exportVisualizationHtml("column_gen_visualization.html", extendGraph, bestRoutes);
-
-
-//        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\gurobi_algo_instance")) {
-//            System.out.print("---------" + file.getName() + " --- ");
-//            double start = System.currentTimeMillis();
-//            String instanceName = "60_2_4_1_4009";
-//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\gurobi_algo_instance\\50_1_1_1_8545.json";
-//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\threshold_instance\\" + instanceName + ".json";
-//            ExtendGraph extendGraph = new ExtendGraph(path , true);
-//            ExtendGraph extendGraph = new ExtendGraph(path , -1);
-//            ExtendGraph extendGraph = new ExtendGraph("D:\\硕士毕设\\bus+drone\\bus-drone-code\\data\\gurobi_algo_instance\\" + file.getName() , -1);
-//            ArrayList<Route> bestRoutes = new ArrayList<>();
-//            ColumnGen cg = new ColumnGen();
-//            double obj = cg.computeColGen(extendGraph , bestRoutes );
+//        double start = System.currentTimeMillis();
+//        String instanceName = "50_2_3_1_52324";
+//        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + instanceName + ".json";
 //
-//            System.out.print("Obj :     " + obj);
-//            System.out.println("      Time consumption:     " + (System.currentTimeMillis() - start) / 1000.0);
+//        ExtendGraph extendGraph = new ExtendGraph(path , -1 , "lgb");
+//        ArrayList<Route> bestRoutes = new ArrayList<>();
+//        ColumnGen cg = new ColumnGen();
+//        double obj = cg.computeColGen(extendGraph , bestRoutes, true );
+//
+//        System.out.println("Obj : " + obj + "  Time consumption : " + (System.currentTimeMillis() - start) / 1000.0);
 //        for (Route bestRoute : bestRoutes)
 //            if (bestRoute.getQ() != 0)
 //                System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
-//            System.out.println("  Path size: " + bestRoutes.size());
-//        }
+//        System.out.println("  Path size: " + bestRoutes.size());
 
+//        printDetailedOutput(instanceName + ".json", (long) (System.currentTimeMillis() - start), extendGraph, bestRoutes, obj);
+//        exportVisualizationHtml("column_gen_visualization.html", extendGraph, bestRoutes);
+
+
+        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2")) {
+            System.out.println("---------" + file.getName() + " --- ");
+            double start = System.currentTimeMillis();
+            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + file.getName();
+            ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
+            ArrayList<Route> bestRoutes = new ArrayList<>();
+            ColumnGen cg = new ColumnGen();
+            double obj = cg.computeColGen(extendGraph, bestRoutes, false);
+            System.out.print("Obj :     " + obj);
+            System.out.println("      Time consumption:     " + (System.currentTimeMillis() - start) / 1000.0);
+            for (Route bestRoute : bestRoutes) {
+                if (bestRoute.getQ() != 0)
+                    System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
+
+            } System.out.println("  Path size: " + bestRoutes.size());
+        }
 
     }
-
-
 }

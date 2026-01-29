@@ -50,7 +50,7 @@ public class ChooseModelMain {
                 ColumnGen cg = new ColumnGen();
                 double obj = -1;
                 try{
-                    obj = cg.computeColGen(extendGraph , bestRoutes );
+                    obj = cg.computeColGen(extendGraph , bestRoutes, true );
                 }catch (NullPointerException e) {
                     String errorMessage = e.getMessage();
                     if (errorMessage != null && errorMessage.contains("未找到最短路径")) {

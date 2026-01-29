@@ -36,7 +36,7 @@ import java.util.List;
 public class HeuristicMain {
     public static void main(String[] args) throws ScriptException, IOException {
         long start = System.currentTimeMillis();
-        String instanceArg = "instances/120_2_6_2_39461.json";
+        String instanceArg = "instances2/50_2_3_1_14576.json";
         int iterations = args.length >= 2 ? Integer.parseInt(args[1]) : 5_000;
         long seed = args.length >= 3 ? Long.parseLong(args[2]) : 1L;
 
@@ -51,7 +51,7 @@ public class HeuristicMain {
         ALNSConfig alnsConfig = new ALNSConfig();
         alnsConfig.iterations = iterations;
         alnsConfig.logEnabled = true;
-        alnsConfig.logInterval = 200;
+        alnsConfig.logInterval = 100;
         alnsConfig.logOperatorWeights = true;
         alnsConfig.logWeightsInterval = 1000;
 

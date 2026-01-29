@@ -1,297 +1,942 @@
 package Algorithm.BranchAndPirce;
 
+import Algorithm.CW.CWAlgo;
+import Algorithm.Labeling.SPPRC;
 import Parameters.ExtendGraph;
-import Old.Parameters;
 import Problem.Route;
-import ilog.concert.IloException;
+import ilog.concert.*;
+import ilog.cplex.IloCplex;
 
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Arrays;
+import javax.script.ScriptException;
+import java.io.*;
+import java.text.DecimalFormat;
+import java.util.*;
+import IO.IO;
 
 /**
  * @author Yu Mingzheng
  * @date 2024/10/30 16:47
- * @description
+ * @description 分支定价算法（Branch and Price）
+ * 
+ * 算法说明：
+ * 分支定价是分支定界与列生成的结合。在每个分支节点：
+ * 1. 使用列生成求解该节点的LP松弛问题
+ * 2. 如果得到整数解，更新全局最优解
+ * 3. 如果得到分数解，选择分支策略进行分支
+ * 
+ * 分支策略：
+ * 1. 订单分支：选择服务覆盖最分数化的订单进行分支
+ * 2. 边分支：选择使用量最分数化的边进行分支
  */
 public class BranchAndBound {
-    double lowerBound;
-    double upperBound;
-
+    
+    // ==================== 常量定义 ====================
+    /** 数值容差 */
+    private static final double EPS = 1e-6;
+    /** 整数判断容差 */
+    private static final double INT_TOL = 1e-4;
+    /** 最大迭代次数 */
+    private static final int MAX_ITERATIONS = 10000;
+    /** 最大分支节点数 */
+    private static final int MAX_NODES = 5000;
+    
+    // ==================== 成员变量 ====================
+    /** 扩展图 */
+    private ExtendGraph extendGraph;
+    /** 全局最优解值（上界） */
+    private double globalUpperBound;
+    /** 全局最优路径集合 */
+    private ArrayList<Route> bestSolution;
+    /** 列池：存储所有生成的路径 */
+    private ArrayList<Route> columnPool;
+    /** 分支节点队列 */
+    private PriorityQueue<BranchNode> nodeQueue;
+    /** 已探索节点数 */
+    private int exploredNodes;
+    /** 是否输出详细日志 */
+    private boolean verbose;
+    
+    // ==================== 内部类定义 ====================
+    
+    /**
+     * 分支约束类型枚举
+     */
+    enum BranchType {
+        /** 边分支：强制使用某条边 */
+        EDGE_MUST_USE,
+        /** 边分支：禁止使用某条边 */
+        EDGE_FORBIDDEN,
+        /** 订单分支：某条路径必须服务该订单 */
+        ORDER_IN_ROUTE,
+        /** 订单分支：某条路径不能服务该订单 */
+        ORDER_NOT_IN_ROUTE
+    }
+    
+    /**
+     * 分支约束类
+     * 用于记录在分支过程中添加的约束
+     */
+    static class BranchConstraint implements Cloneable {
+        BranchType type;
+        int param1;  // 对于边分支：起点；对于订单分支：订单编号
+        int param2;  // 对于边分支：终点；对于订单分支：路径索引（可选）
+        
+        public BranchConstraint(BranchType type, int param1, int param2) {
+            this.type = type;
+            this.param1 = param1;
+            this.param2 = param2;
+        }
+        
+        @Override
+        public BranchConstraint clone() {
+            return new BranchConstraint(type, param1, param2);
+        }
+        
+        @Override
+        public String toString() {
+            switch (type) {
+                case EDGE_MUST_USE:
+                    return "EDGE_MUST[" + param1 + "->" + param2 + "]";
+                case EDGE_FORBIDDEN:
+                    return "EDGE_FORBID[" + param1 + "->" + param2 + "]";
+                case ORDER_IN_ROUTE:
+                    return "ORDER_IN[order=" + param1 + "]";
+                case ORDER_NOT_IN_ROUTE:
+                    return "ORDER_NOT_IN[order=" + param1 + "]";
+                default:
+                    return "UNKNOWN";
+            }
+        }
+    }
+    
+    /**
+     * 分支节点类
+     * 表示分支定界树中的一个节点
+     */
+    static class BranchNode implements Comparable<BranchNode> {
+        /** 节点ID */
+        int id;
+        /** 父节点ID */
+        int parentId;
+        /** 节点深度 */
+        int depth;
+        /** 该节点的LP松弛下界 */
+        double lowerBound;
+        /** 分支约束列表 */
+        ArrayList<BranchConstraint> constraints;
+        /** 该节点可用的列（路径）索引 */
+        ArrayList<Integer> availableColumnIndices;
+        /** 是否已被剪枝 */
+        boolean pruned;
+        
+        public BranchNode(int id, int parentId, int depth) {
+            this.id = id;
+            this.parentId = parentId;
+            this.depth = depth;
+            this.lowerBound = Double.NEGATIVE_INFINITY;
+            this.constraints = new ArrayList<>();
+            this.availableColumnIndices = new ArrayList<>();
+            this.pruned = false;
+        }
+        
+        /**
+         * 复制构造函数
+         */
+        public BranchNode copy(int newId) {
+            BranchNode newNode = new BranchNode(newId, this.id, this.depth + 1);
+            for (BranchConstraint c : this.constraints) {
+                newNode.constraints.add(c.clone());
+            }
+            newNode.availableColumnIndices = new ArrayList<>(this.availableColumnIndices);
+            return newNode;
+        }
+        
+        /**
+         * 按照下界排序（最佳优先搜索）
+         */
+        @Override
+        public int compareTo(BranchNode other) {
+            // 首先按下界排序（小的优先）
+            if (Math.abs(this.lowerBound - other.lowerBound) > EPS) {
+                return Double.compare(this.lowerBound, other.lowerBound);
+            }
+            // 下界相同时，深度大的优先（深度优先有助于更快找到整数解）
+            return Integer.compare(other.depth, this.depth);
+        }
+        
+        @Override
+        public String toString() {
+            return "Node[id=" + id + ", depth=" + depth + ", LB=" + 
+                   String.format("%.4f", lowerBound) + ", constraints=" + constraints.size() + "]";
+        }
+    }
+    
+    /**
+     * 分支决策类
+     * 存储分支决策的相关信息
+     */
+    static class BranchDecision {
+        BranchType type;
+        int param1;
+        int param2;
+        double fractionality;  // 分数程度，越接近0.5越分数化
+        
+        public BranchDecision(BranchType type, int param1, int param2, double fractionality) {
+            this.type = type;
+            this.param1 = param1;
+            this.param2 = param2;
+            this.fractionality = fractionality;
+        }
+    }
+    
+    // ==================== 构造函数 ====================
+    
     public BranchAndBound() {
-        lowerBound = -1E10;
-        upperBound = 1E10;
+        this.globalUpperBound = Double.MAX_VALUE;
+        this.bestSolution = new ArrayList<>();
+        this.columnPool = new ArrayList<>();
+        this.nodeQueue = new PriorityQueue<>();
+        this.exploredNodes = 0;
+        this.verbose = true;
     }
-
-    class treeBB{
-        // 使用linked tree list，记录BB过程中所有的branching
-        treeBB father;     // 链接到分支之前处理的节点
-        treeBB son0;       // 链接到树左侧的子节点(edge=0；第一次处理)=>需要它来计算全局下限
-        int branchFrom;    // branch on edges between cities =>【city origin of the edge】
-        int branchTo;      // we branch on edges between cities => 【city destination of the edge】
-        int branchValue;   // we branch on edges between cities => 【value of the branching (remove edge=0; set edge=1)】
-        double lowestValue;// lower bound on the solution if we start from this node (i.e. looking only down for this tree)
-        boolean topLevel;  // 要计算全局下限，需要知道上面的所有内容是否已经考虑过
-    }
-
-    public void EdgesBasedOnBranching(ExtendGraph extendGraph , treeBB branching , boolean recur){
-        int i ;
-        if(branching.father != null){
-            if(branching.branchValue == 0){ // 禁止这个edge
-                extendGraph.distanceMatExtendChange[branching.branchFrom][branching.branchTo] = Parameters.bigM;
-            }else{
-                for (i = 0; i < branching.branchTo; i++)
-                    extendGraph.distanceMatExtendChange[branching.branchFrom][i] = Parameters.bigM;
-                for(i++;i < extendGraph.nodeNumExtend ; i++)
-                    extendGraph.distanceMatExtendChange[branching.branchFrom][i] = Parameters.bigM;
-
-                if(branching.branchTo != extendGraph.nodeNumExtend-1){
-                    for(i = 0 ; i < branching.branchFrom ; i++)
-                        extendGraph.distanceMatExtendChange[i][branching.branchTo] = Parameters.bigM;
-                    for(i++;i < extendGraph.nodeNumExtend ; i++)
-                        extendGraph.distanceMatExtendChange[i][branching.branchTo] = Parameters.bigM;
+    
+    // ==================== 主要算法方法 ====================
+    
+    /**
+     * 分支定价算法主入口
+     * 
+     * @param extendGraph 扩展图
+     * @param initialRoutes 初始路径（可为空）
+     * @param verbose 是否输出求解过程信息
+     * @return 最优目标值
+     */
+    public double solve(ExtendGraph extendGraph, ArrayList<Route> initialRoutes, boolean verbose) 
+            throws IloException, IOException {
+        
+        this.extendGraph = extendGraph;
+        this.verbose = verbose;
+        
+        log("========== 分支定价算法开始 ==========");
+        log("订单数: " + extendGraph.orderNum);
+        log("无人机数: " + extendGraph.droneNum);
+        log("扩展图节点数: " + extendGraph.nodeNumExtend);
+        
+        // Step 1: 初始化列池
+        initializeColumnPool(initialRoutes);
+        log("初始列池大小: " + columnPool.size());
+        
+        // Step 2: 创建根节点
+        BranchNode rootNode = createRootNode();
+        nodeQueue.add(rootNode);
+        
+        // Step 3: 分支定界主循环
+        int nodeCounter = 1;
+        
+        while (!nodeQueue.isEmpty() && exploredNodes < MAX_NODES) {
+            // 取出下界最小的节点
+            BranchNode currentNode = nodeQueue.poll();
+            
+            // 剪枝检查
+            if (currentNode.lowerBound >= globalUpperBound - EPS) {
+                log("节点 " + currentNode.id + " 被剪枝 (LB=" + 
+                    String.format("%.4f", currentNode.lowerBound) + " >= UB=" + 
+                    String.format("%.4f", globalUpperBound) + ")");
+                continue;
+            }
+            
+            exploredNodes++;
+            log("\n--- 处理节点 " + currentNode.id + " (深度=" + currentNode.depth + 
+                ", 约束数=" + currentNode.constraints.size() + ") ---");
+            
+            // 求解该节点的列生成问题
+            NodeSolveResult result = solveNode(currentNode);
+            
+            if (result == null || result.infeasible) {
+                log("节点 " + currentNode.id + " 不可行，剪枝");
+                continue;
+            }
+            
+            currentNode.lowerBound = result.objective;
+            log("节点 " + currentNode.id + " LP松弛值: " + String.format("%.4f", result.objective));
+            
+            // 再次剪枝检查
+            if (currentNode.lowerBound >= globalUpperBound - EPS) {
+                log("节点 " + currentNode.id + " 被剪枝 (更新后LB >= UB)");
+                continue;
+            }
+            
+            // 检查是否为整数解
+            if (result.isInteger) {
+                log("*** 找到整数解! 目标值: " + String.format("%.4f", result.objective) + " ***");
+                if (result.objective < globalUpperBound - EPS) {
+                    globalUpperBound = result.objective;
+                    bestSolution = new ArrayList<>(result.selectedRoutes);
+                    log("*** 更新全局最优解! ***");
+                    
+                    // 剪枝队列中不再需要的节点
+                    pruneQueue();
                 }
-                extendGraph.distanceMatExtendChange[branching.branchTo][branching.branchFrom] = Parameters.bigM;
+                continue;
             }
-            if(recur)
-                EdgesBasedOnBranching(extendGraph , branching.father , true);
+            
+            // 需要分支
+            BranchDecision decision = selectBranchingVariable(result, currentNode.constraints);
+            if (decision == null) {
+                log("无法找到分支变量，跳过");
+                continue;
+            }
+            
+            log("分支决策: " + decision.type + " param1=" + decision.param1 + 
+                " param2=" + decision.param2 + " frac=" + String.format("%.4f", decision.fractionality));
+            
+            // 创建两个子节点
+            BranchNode leftChild = currentNode.copy(nodeCounter++);
+            BranchNode rightChild = currentNode.copy(nodeCounter++);
+            
+            // 根据分支类型添加约束
+            addBranchConstraints(leftChild, rightChild, decision);
+            
+            // 设置子节点的初始下界
+            leftChild.lowerBound = currentNode.lowerBound;
+            rightChild.lowerBound = currentNode.lowerBound;
+            
+            // 过滤子节点可用的列
+            filterColumnsForNode(leftChild);
+            filterColumnsForNode(rightChild);
+            
+            nodeQueue.add(leftChild);
+            nodeQueue.add(rightChild);
+            
+            log("创建子节点: " + leftChild.id + " 和 " + rightChild.id);
+        }
+        
+        log("\n========== 分支定价算法结束 ==========");
+        log("探索节点数: " + exploredNodes);
+        log("最终最优值: " + String.format("%.4f", globalUpperBound));
+        log("最优路径数: " + bestSolution.size());
+        
+        // 将最优解复制到initialRoutes
+        initialRoutes.clear();
+        initialRoutes.addAll(bestSolution);
+        
+        return globalUpperBound;
+    }
+    
+    /**
+     * 节点求解结果类
+     */
+    private static class NodeSolveResult {
+        double objective;
+        boolean infeasible;
+        boolean isInteger;
+        ArrayList<Route> selectedRoutes;
+        double[] routeValues;  // 每条路径的取值
+        
+        NodeSolveResult() {
+            selectedRoutes = new ArrayList<>();
         }
     }
-
-
-    public boolean BBNode(ExtendGraph extendGraph , ArrayList<Route> routes ,  treeBB branching, ArrayList<Route> bestRoutes, int depth) throws IloException, IOException {
-        int i , j , bestEdge1 , bestEdge2 , prevcity , city , bestVal;
-        double coef , bestObj , change , CGobj ;
-        boolean feasible;
-
-        /**
-         *  (1) 首先判断上下界是否满足达到制定的gap。如果是，则认为已经完成了搜索，跳出递归
-         */
-        System.out.println("Upperbound : " + upperBound + " Lowerbound : " + lowerBound);
-        if((upperBound - lowerBound) / upperBound <= Parameters.gap){
-            return true;
-        }
-
-        /**
-         *  (2) 分支节点为null时候，说明为初始状态，那么分配根节点root，开始进行分支过程
-         */
-        if (branching == null){
-            treeBB newNode = new treeBB();
-            newNode.father = null;
-            newNode.topLevel = true;
-            newNode.branchFrom = -1;
-            newNode.branchTo = -1;
-            newNode.branchValue = -1;
-            newNode.son0 = null;
-            branching = newNode;
-        }
-
-        /**
-         *  (3) branchValue < 1时候，该边被禁止，否则该边被选择（一定要通过）
-         */
-        if (branching.branchValue < 1){
-            System.out.println("\nEdge from " + branching.branchFrom + " to " + branching.branchTo + ": forbid");
-        }else{
-            System.out.println("\nEdge from " + branching.branchFrom + " to " + branching.branchTo + ": chosen");
-        }
-
-        /**
-         *  (4) 利用column generation计算该节点的lower bound，注意上面有边被禁止/选择了
-         *      ，因此这些边在cg中是无法被访问或者要强制经过的
-         */
-        ColumnGen CG = new ColumnGen();
-        CGobj = CG.computeColGen(extendGraph , routes);
-
-        if((CGobj > Parameters.bigM) || (CGobj < -Parameters.EPS)){
-            System.out.println("Relax Infeasible | Lower bound : " + lowerBound + " Upper bound : " + upperBound + " | BB depth : " + depth);
-            return true;
-        }
-        branching.lowestValue = CGobj;
-
-        /**
-         *  (5) 新的lower bound计算得到后，比较要不要更新全局的lower bound
-         */
-        if((branching.father != null) && (branching.father.son0 != null) && branching.father.father.topLevel){
-            lowerBound = Math.min(branching.lowestValue, branching.father.son0.lowestValue);
-            branching.topLevel = true;
-        }else if(branching.father == null){
-            lowerBound = CGobj;
-        }
-
-        /**
-         *  (6) 接下来是常规操作，判断lower bound和upper bound的大小，进行剪枝或者再次分支。
-         *      如果该分支的lower bound > upper bound，则cut掉
-         */
-        if (branching.lowestValue > upperBound){
-            CG = null;
-            System.out.println("CUT | Lower bound: " + lowerBound + " | Upper bound: " + upperBound + " | Gap: " + ((upperBound - lowerBound) / upperBound) + " | BB Depth: " + depth + " | Local CG cost: " + CGobj + " | " + routes.size() + " routes");
-            return true;
-
-
-        /**
-         *  (7) 否则，先判断column generation找到的解是不是整数解（所有的边不能有小数）
-         */
-        }else {
-            feasible = true;
-            bestEdge1 = -1;
-            bestEdge2 = -1;
-            bestObj = -1.0;
-            bestVal = 0;
-
-            // 将path var转为edge var
-            for (i = 0; i < extendGraph.nodeNumExtend; i++) {
-                Arrays.fill(extendGraph.edges[i], 0.0);
-            }
-            for (Route r : routes) {
-                if (r.getQ() > Parameters.EPS) {
-                    ArrayList<Integer> path = r.getPath();
-                    prevcity = 0;
-                    for (i = 1; i < path.size(); i++) {
-                        city = path.get(i);
-                        extendGraph.edges[prevcity][city] += r.getQ();
-                        prevcity = city;
-                    }
-                }
-            }
-
-            // 找到一个分数（fractional）的edge
-            for (i = 0; i < extendGraph.nodeNumExtend; i++) {
-                for (j = 0; j < extendGraph.nodeNumExtend; j++) {
-                    if((1<=i && i <= extendGraph.orderNum*2) ||(1<=j && j <= extendGraph.orderNum*2)) {
-                        coef = extendGraph.edges[i][j];
-                        if ((coef > 1e-6) && ((coef < 1 - 1e-6) || (coef > 1 + 1e-6))) {
-                            feasible = false;
-                            // what if we impose this route in the solution? Q=1
-                            // keep the ref of the edge which should lead to the largest change
-                            //                        change = Math.min(coef, Math.abs(1.0 - coef));
-                            //                        change *= routes.get(i).getCost();
-                            //                        if (change > bestObj) {
-                            bestEdge1 = i;
-                            bestEdge2 = j;
-                            //                            bestObj = change;
-                            bestVal = (Math.abs(1.0 - coef) > coef) ? 0 : 1;
+    
+    /**
+     * 求解单个分支节点
+     * 使用列生成方法求解带有分支约束的LP松弛问题
+     */
+    private NodeSolveResult solveNode(BranchNode node) throws IloException, IOException {
+        NodeSolveResult result = new NodeSolveResult();
+        
+        // 应用分支约束到扩展图
+        applyBranchConstraints(node);
+        
+        try {
+            // 使用列生成求解
+            ArrayList<Route> nodeRoutes = new ArrayList<>();
+            
+            // 从列池中选择符合约束的初始列（深拷贝，避免共享引用导致Q值被覆盖）
+            for (int idx : node.availableColumnIndices) {
+                if (idx < columnPool.size()) {
+                    Route r = columnPool.get(idx);
+                    if (isRouteValidForNode(r, node)) {
+                        try {
+                            nodeRoutes.add(r.clone());
+                        } catch (CloneNotSupportedException e) {
+                            nodeRoutes.add(r);
                         }
                     }
                 }
             }
-
-            /**
-             *  (8) 如果是整数解，那么就找到了一个可行解，判断要不要更新upper lound
-             */
-            if (feasible) {
-                if (branching.lowestValue < upperBound) {
-                    upperBound = branching.lowestValue;
-                    bestRoutes.clear();
-                    for (Route r : routes) {
-                        if (r.getQ() > Parameters.EPS) {
-                            Route optim = new Route();
-                            optim.setDistance(r.getDistance());
-                            optim.path = r.getPath();
-                            optim.setQ(r.getQ());
-                            bestRoutes.add(optim);
-                        }
-                    }
-                    System.out.println("OPT | Lower bound: " + lowerBound + " | Upper bound: " + upperBound + " | Gap: " + ((upperBound - lowerBound) / upperBound) + " | BB Depth: " + depth + " | Local CG cost: " + CGobj + " | " + routes.size() + " routes");
-                    System.out.flush();
-                }else{
-                    System.out.println("FEAS | Lower bound: " + lowerBound + " | Upper bound: " + upperBound + " | Gap: " + ((upperBound - lowerBound) / upperBound) + " | BB Depth: " + depth + " | Local CG cost: " + CGobj + " | " + routes.size() + " routes");
-                }
-                return true;
-
-            /**
-             *  (9) 否则，找一条边继续进行分支（这条边具体的选择也会影响分支的速度，选择看步骤(7）中的 bestEdge1和 bestEdge2)
-             *  ，EdgesBasedOnBranching函数的作用是通过设置距离矩阵各边的距离
-             * 	，来禁止或者指定选择一些边（比如将一条边的距离设置为正无穷，那么该边就无法访问了）
-             * 	。这里是先分左支，即该边被禁止，要移除column generation的RLMP中包含该边的所有路径：
-             */
-            }else{
-                System.out.println("INTEG INFEAS | Lower bound: " + lowerBound + " | Upper bound: " + upperBound + " | Gap: " + ((upperBound - lowerBound) / upperBound) + " | BB Depth: " + depth + " | Local CG cost: " + CGobj + " | " + routes.size() + " routes");
-                System.out.flush();
-                //////////////
-                // branching
-                // first branch -> 设置 edges[bestEdge1][bestEdge2] = 0
-                // 在tree list中记录branching的信息
-                treeBB newNode1 = new treeBB();
-                newNode1.father = branching;
-                newNode1.branchFrom = bestEdge1;
-                newNode1.branchTo = bestEdge2;
-                newNode1.branchValue = bestVal;
-                newNode1.lowestValue = -1E10;
-                newNode1.son0 = null;
-
-                //  branching on edges[bestEdge1][bestEdge2]=0
-                EdgesBasedOnBranching(extendGraph, newNode1, false);
-
-                // the initial lp for the CG contains all the routes of the previous
-                // solution less(去掉分支的边) the routes containing this arc
-                ArrayList<Route> nodeRoutes = new ArrayList<>();
-                for (Route r : routes) {
-                    ArrayList<Integer> path = r.getPath();
-                    boolean accept = true;
-                    if(path.size() > 3){ // TODO 大于3是为了保证不去掉Depot-City-Depot的边，来保证可行性
-                        prevcity = 0;
-                        for(j = 1; accept && (j < path.size()) ; j++){
-                            city = path.get(j);
-                            if((prevcity == bestEdge1) & (city == bestEdge2))
-                                accept = false;
-                            prevcity = city;
-                        }
-                    }
-                    if(accept){
+            
+            // 如果没有足够的初始路径，使用CW算法生成
+            if (nodeRoutes.size() < extendGraph.orderNum) {
+                CWAlgo cwAlgo = new CWAlgo(extendGraph);
+                Route[] cwRoutes = cwAlgo.cw_algo();
+                for (Route r : cwRoutes) {
+                    if (isRouteValidForNode(r, node)) {
                         nodeRoutes.add(r);
                     }
                 }
-                boolean ok;
-                ok = BBNode(extendGraph , nodeRoutes, newNode1, bestRoutes, depth +1);
-                if(!ok){
-                    return false;
+            }
+            
+            // 执行列生成
+            double obj = solveColumnGeneration(nodeRoutes, node);
+            
+            if (obj >= 1E9) {
+                result.infeasible = true;
+                return result;
+            }
+            
+            result.objective = obj;
+            result.routeValues = new double[nodeRoutes.size()];
+            
+            // 检查整数性并记录路径取值
+            result.isInteger = true;
+            for (int i = 0; i < nodeRoutes.size(); i++) {
+                Route r = nodeRoutes.get(i);
+                double val = r.getQ();
+                result.routeValues[i] = val;
+                
+                if (val > EPS) {
+                    result.selectedRoutes.add(r);
                 }
-
-                branching.son0 = newNode1;
-
-                /**
-                 *  (10) 然后是右分支，该分支限定该边一定要经过，因此要移除掉columns generation的RLMP中不包含该边的所有路径
-                 */
-                // second branch -> set edges[bestEdge1][bestEdge2]=1
-                treeBB newNode2 = new treeBB();
-                newNode2.father = branching;
-                newNode2.branchFrom = bestEdge1;
-                newNode2.branchTo = bestEdge2;
-                newNode2.branchValue = 1 - bestVal;
-                newNode2.lowestValue = -1E10;
-                newNode2.son0 = null;
-
-                // branching on edges[bestEdge1][bestEdge2] = 1
-                // 需要重新更新dist matrix
-                for(i = 0; i < extendGraph.nodeNumExtend; i++) {
-                    System.arraycopy(extendGraph.distanceMatExtend[i] , 0 , extendGraph.distanceMatExtendChange[i],0,extendGraph.nodeNumExtend);
+                
+                // 检查是否为整数
+                double frac = val - Math.floor(val);
+                if (frac > INT_TOL && frac < 1 - INT_TOL) {
+                    result.isInteger = false;
                 }
-                // reinitialize了 因此需要recur递归
-                EdgesBasedOnBranching(extendGraph, newNode2, true);
-
-                ArrayList<Route> nodeRoutes2 = new ArrayList<>();
-                for (Route r : routes) {
-                    ArrayList<Integer> path = r.getPath();
-                    boolean accept = true;
-                    if(path.size() > 3){
-                        prevcity = 0;
-                        for(i = 1; accept && (i < path.size()) ;i++){
-                            city = path.get(i);
-                            if(extendGraph.distanceMatExtendChange[prevcity][city] >= Parameters.bigM-1e-6){
-                                accept = false;
+            }
+            
+            // 将新生成的列添加到列池
+            for (Route r : nodeRoutes) {
+                if (!columnPoolContains(r)) {
+                    columnPool.add(r);
+                    node.availableColumnIndices.add(columnPool.size() - 1);
+                }
+            }
+            
+            return result;
+            
+        } finally {
+            // 恢复扩展图的约束
+            restoreBranchConstraints(node);
+        }
+    }
+    
+    /**
+     * 列生成求解（带分支约束）
+     */
+    private double solveColumnGeneration(ArrayList<Route> routes, BranchNode node) 
+            throws IloException {
+        
+        IloCplex cplex = new IloCplex();
+        cplex.setOut(null);
+        
+        try {
+            // 构建主问题
+            IloObjective objFunc = cplex.addMinimize();
+            
+            // 订单覆盖约束
+            IloRange[] coverConstraints = new IloRange[extendGraph.orderNum];
+            for (int i = 0; i < extendGraph.orderNum; i++) {
+                coverConstraints[i] = cplex.addEq(cplex.numExpr(), 1.0);
+            }
+            
+            // 无人机数量约束
+            IloRange droneConstraint = cplex.addLe(cplex.numExpr(), extendGraph.droneNum);
+            
+            // 分支约束：边使用/禁止约束
+            ArrayList<IloRange> edgeConstraints = new ArrayList<>();
+            for (BranchConstraint bc : node.constraints) {
+                if (bc.type == BranchType.EDGE_MUST_USE) {
+                    // 必须使用边(i,j)：至少有一条使用该边的路径被选中
+                    edgeConstraints.add(cplex.addGe(cplex.numExpr(), 1.0));
+                } else if (bc.type == BranchType.EDGE_FORBIDDEN) {
+                    // 禁止使用边(i,j)：使用该边的路径总和为0
+                    edgeConstraints.add(cplex.addLe(cplex.numExpr(), 0.0));
+                }
+            }
+            
+            // 添加变量
+            ArrayList<IloNumVar> yVars = new ArrayList<>();
+            
+            for (Route r : routes) {
+                double cost = calculateRouteCost(r);
+                
+                // 设置目标函数系数
+                IloColumn column = cplex.column(objFunc, cost);
+                
+                // 设置订单覆盖约束系数
+                for (int order : r.throughOrder) {
+                    column = column.and(cplex.column(coverConstraints[order - 1], 1.0));
+                }
+                
+                // 设置无人机数量约束系数
+                column = column.and(cplex.column(droneConstraint, 1.0));
+                
+                // 设置分支约束系数
+                int constraintIdx = 0;
+                for (BranchConstraint bc : node.constraints) {
+                    if (bc.type == BranchType.EDGE_MUST_USE || bc.type == BranchType.EDGE_FORBIDDEN) {
+                        if (routeUsesEdge(r, bc.param1, bc.param2)) {
+                            column = column.and(cplex.column(edgeConstraints.get(constraintIdx), 1.0));
+                        }
+                        constraintIdx++;
+                    }
+                }
+                
+                IloNumVar y = cplex.numVar(column, 0.0, 1.0);
+                yVars.add(y);
+            }
+            
+            // 列生成迭代
+            boolean continueIteration = true;
+            int iteration = 0;
+            
+            while (continueIteration && iteration < MAX_ITERATIONS) {
+                continueIteration = false;
+                iteration++;
+                
+                // 求解当前RMP
+                if (!cplex.solve()) {
+                    return 1E10;  // 不可行
+                }
+                
+                // 获取对偶值
+                double[] piCover = cplex.getDuals(coverConstraints);
+                double[] piDroneArr = cplex.getDuals(new IloRange[]{droneConstraint});
+                double piDrone = piDroneArr[0];
+                
+                // 更新cost矩阵
+                Map<Integer, Double> lambda = new HashMap<>();
+                for (int k = 1; k <= extendGraph.orderNum; k++) {
+                    lambda.put(k, piCover[k - 1]);
+                }
+                
+                // 求解子问题
+                SPPRC spprc = new SPPRC(extendGraph);
+                ArrayList<Route> newRoutes = new ArrayList<>();
+                try {
+                    spprc.solve(lambda, newRoutes, piDrone);
+                } catch (NullPointerException e) {
+                    // 子问题无法找到负reduced cost的路径，这是正常的
+                    // 说明列生成已经收敛，没有新列可以添加
+                    // 继续使用当前的RMP解即可
+                }
+                
+                // 添加新列
+                for (Route r : newRoutes) {
+                    // 检查路径是否满足分支约束
+                    if (!isRouteValidForNode(r, node)) {
+                        continue;
+                    }
+                    
+                    double cost = calculateRouteCost(r);
+                    
+                    IloColumn column = cplex.column(objFunc, cost);
+                    for (int order : r.throughOrder) {
+                        column = column.and(cplex.column(coverConstraints[order - 1], 1.0));
+                    }
+                    column = column.and(cplex.column(droneConstraint, 1.0));
+                    
+                    // 设置分支约束系数
+                    int constraintIdx = 0;
+                    for (BranchConstraint bc : node.constraints) {
+                        if (bc.type == BranchType.EDGE_MUST_USE || bc.type == BranchType.EDGE_FORBIDDEN) {
+                            if (routeUsesEdge(r, bc.param1, bc.param2)) {
+                                column = column.and(cplex.column(edgeConstraints.get(constraintIdx), 1.0));
                             }
-                            prevcity = city;
+                            constraintIdx++;
                         }
                     }
-                    if(accept){
-                        nodeRoutes2.add(r);
-                    }
+                    
+                    IloNumVar y = cplex.numVar(column, 0.0, 1.0);
+                    yVars.add(y);
+                    routes.add(r);
+                    
+                    continueIteration = true;
                 }
-                ok = BBNode(extendGraph , nodeRoutes2, newNode2, bestRoutes, depth +1);
-                 branching.lowestValue = Math.min(newNode1.lowestValue, newNode2.lowestValue);
-                 return ok;
+            }
+            
+            // 最终求解
+            if (!cplex.solve()) {
+                return 1E10;
+            }
+            
+            // 记录路径取值
+            for (int i = 0; i < yVars.size(); i++) {
+                routes.get(i).setQ(cplex.getValue(yVars.get(i)));
+            }
+            
+            return cplex.getObjValue();
+            
+        } finally {
+            cplex.end();
+        }
+    }
+    
+    /**
+     * 选择分支变量
+     * 策略：选择最分数化的变量进行分支
+     * @param result 节点求解结果
+     * @param existingConstraints 当前节点已有的分支约束列表
+     * @return 分支决策
+     */
+    private BranchDecision selectBranchingVariable(NodeSolveResult result, 
+                                                    ArrayList<BranchConstraint> existingConstraints) {
+        BranchDecision bestDecision = null;
+        double bestFractionality = 0.0;
+        
+        // 构建已被约束的边集合，用于跳过已分支的边
+        Set<String> constrainedEdges = new HashSet<>();
+        for (BranchConstraint bc : existingConstraints) {
+            if (bc.type == BranchType.EDGE_MUST_USE || bc.type == BranchType.EDGE_FORBIDDEN) {
+                constrainedEdges.add(bc.param1 + "-" + bc.param2);
             }
         }
+        
+        // 策略1：基于边的分支
+        // 统计每条边的使用量
+        Map<String, Double> edgeUsage = new HashMap<>();
+        for (Route r : result.selectedRoutes) {
+            double q = r.getQ();
+            if (q < EPS) continue;
+            
+            for (int i = 0; i < r.path.size() - 1; i++) {
+                int u = r.path.get(i);
+                int v = r.path.get(i + 1);
+                String key = u + "-" + v;
+                edgeUsage.merge(key, q, Double::sum);
+            }
+        }
+        
+        // 找最分数化的边（跳过已被约束的边）
+        for (Map.Entry<String, Double> entry : edgeUsage.entrySet()) {
+            String edgeKey = entry.getKey();
+            
+            // 跳过已经被约束的边，避免重复分支导致死循环
+            if (constrainedEdges.contains(edgeKey)) {
+                continue;
+            }
+            
+            double usage = entry.getValue();
+            double frac = Math.abs(usage - Math.round(usage));
+            
+            // 分数化程度：越接近0.5越分数化
+            double fractionality = 0.5 - Math.abs(frac - 0.5);
+            
+            if (fractionality > bestFractionality + EPS) {
+                String[] parts = edgeKey.split("-");
+                int u = Integer.parseInt(parts[0]);
+                int v = Integer.parseInt(parts[1]);
+                
+                bestFractionality = fractionality;
+                bestDecision = new BranchDecision(
+                    usage < 0.5 ? BranchType.EDGE_FORBIDDEN : BranchType.EDGE_MUST_USE,
+                    u, v, fractionality
+                );
+            }
+        }
+        
+        // 策略2：如果没有好的边分支，尝试基于路径的分支
+        if (bestFractionality < 0.1) {
+            for (int i = 0; i < result.selectedRoutes.size(); i++) {
+                Route r = result.selectedRoutes.get(i);
+                double q = r.getQ();
+                double frac = q - Math.floor(q);
+                double fractionality = 0.5 - Math.abs(frac - 0.5);
+                
+                if (fractionality > bestFractionality + EPS && frac > INT_TOL && frac < 1 - INT_TOL) {
+                    // 寻找路径中第一条未被约束的边作为分支依据
+                    for (int j = 0; j < r.path.size() - 1; j++) {
+                        int u = r.path.get(j);
+                        int v = r.path.get(j + 1);
+                        String edgeKey = u + "-" + v;
+                        
+                        if (!constrainedEdges.contains(edgeKey)) {
+                            bestFractionality = fractionality;
+                            bestDecision = new BranchDecision(
+                                BranchType.EDGE_MUST_USE, u, v, fractionality
+                            );
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        
+        return bestDecision;
+    }
+    
+    /**
+     * 添加分支约束到子节点
+     */
+    private void addBranchConstraints(BranchNode leftChild, BranchNode rightChild, 
+                                       BranchDecision decision) {
+        switch (decision.type) {
+            case EDGE_MUST_USE:
+            case EDGE_FORBIDDEN:
+                // 左子节点：禁止使用该边
+                leftChild.constraints.add(new BranchConstraint(
+                    BranchType.EDGE_FORBIDDEN, decision.param1, decision.param2));
+                // 右子节点：必须使用该边
+                rightChild.constraints.add(new BranchConstraint(
+                    BranchType.EDGE_MUST_USE, decision.param1, decision.param2));
+                break;
+                
+            case ORDER_IN_ROUTE:
+            case ORDER_NOT_IN_ROUTE:
+                // 左子节点：订单不在某路径
+                leftChild.constraints.add(new BranchConstraint(
+                    BranchType.ORDER_NOT_IN_ROUTE, decision.param1, decision.param2));
+                // 右子节点：订单在某路径
+                rightChild.constraints.add(new BranchConstraint(
+                    BranchType.ORDER_IN_ROUTE, decision.param1, decision.param2));
+                break;
+        }
+    }
+    
+    // ==================== 辅助方法 ====================
+    
+    /**
+     * 初始化列池
+     */
+    private void initializeColumnPool(ArrayList<Route> initialRoutes) throws IOException {
+        columnPool.clear();
+        
+        // 添加初始路径
+        if (initialRoutes != null && !initialRoutes.isEmpty()) {
+            columnPool.addAll(initialRoutes);
+        }
+        
+        // 使用CW算法生成额外的初始路径
+        CWAlgo cwAlgo = new CWAlgo(extendGraph);
+        Route[] cwRoutes = cwAlgo.cw_algo();
+        for (Route r : cwRoutes) {
+            if (!columnPoolContains(r)) {
+                columnPool.add(r);
+            }
+        }
+        
+        // 为每条路径计算距离
+        for (Route r : columnPool) {
+            if (r.getDistance() == 0) {
+                r.setDistance(calculateRouteCost(r));
+            }
+        }
+    }
+    
+    /**
+     * 创建根节点
+     */
+    private BranchNode createRootNode() {
+        BranchNode root = new BranchNode(0, -1, 0);
+        
+        // 根节点可以使用所有列
+        for (int i = 0; i < columnPool.size(); i++) {
+            root.availableColumnIndices.add(i);
+        }
+        
+        return root;
+    }
+    
+    /**
+     * 计算路径成本
+     */
+    private double calculateRouteCost(Route route) {
+        double cost = 0.0;
+        ArrayList<Integer> path = route.getPath();
+        
+        for (int i = 0; i < path.size() - 1; i++) {
+            int u = path.get(i);
+            int v = path.get(i + 1);
+            cost += extendGraph.distanceMatExtend[u][v];
+        }
+        
+        route.setDistance(cost);
+        return cost;
+    }
+    
+    /**
+     * 检查路径是否使用了指定的边
+     */
+    private boolean routeUsesEdge(Route route, int from, int to) {
+        ArrayList<Integer> path = route.getPath();
+        for (int i = 0; i < path.size() - 1; i++) {
+            if (path.get(i) == from && path.get(i + 1) == to) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    /**
+     * 检查路径是否满足节点的所有分支约束
+     */
+    private boolean isRouteValidForNode(Route route, BranchNode node) {
+        for (BranchConstraint bc : node.constraints) {
+            switch (bc.type) {
+                case EDGE_FORBIDDEN:
+                    if (routeUsesEdge(route, bc.param1, bc.param2)) {
+                        return false;
+                    }
+                    break;
+                case ORDER_NOT_IN_ROUTE:
+                    if (route.throughOrder.contains(bc.param1)) {
+                        return false;
+                    }
+                    break;
+                // EDGE_MUST_USE 和 ORDER_IN_ROUTE 在主问题约束中处理
+            }
+        }
+        return true;
+    }
+    
+    /**
+     * 应用分支约束到扩展图
+     * 通过修改距离矩阵来禁止某些边
+     */
+    private void applyBranchConstraints(BranchNode node) {
+        for (BranchConstraint bc : node.constraints) {
+            if (bc.type == BranchType.EDGE_FORBIDDEN) {
+                // 将禁止的边的距离设为无穷大
+                extendGraph.distanceMatExtendChange[bc.param1][bc.param2] = Old.Parameters.bigM;
+            }
+        }
+    }
+    
+    /**
+     * 恢复扩展图的约束
+     */
+    private void restoreBranchConstraints(BranchNode node) {
+        for (BranchConstraint bc : node.constraints) {
+            if (bc.type == BranchType.EDGE_FORBIDDEN) {
+                // 恢复原始距离
+                extendGraph.distanceMatExtendChange[bc.param1][bc.param2] = 
+                    extendGraph.distanceMatExtend[bc.param1][bc.param2];
+            }
+        }
+    }
+    
+    /**
+     * 过滤节点可用的列
+     */
+    private void filterColumnsForNode(BranchNode node) {
+        ArrayList<Integer> validIndices = new ArrayList<>();
+        for (int idx : node.availableColumnIndices) {
+            if (idx < columnPool.size()) {
+                Route r = columnPool.get(idx);
+                if (isRouteValidForNode(r, node)) {
+                    validIndices.add(idx);
+                }
+            }
+        }
+        node.availableColumnIndices = validIndices;
+    }
+    
+    /**
+     * 检查列池是否已包含该路径
+     */
+    private boolean columnPoolContains(Route route) {
+        for (Route r : columnPool) {
+            if (r.path.equals(route.path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    
+    /**
+     * 剪枝队列中的节点
+     */
+    private void pruneQueue() {
+        ArrayList<BranchNode> nodesToKeep = new ArrayList<>();
+        while (!nodeQueue.isEmpty()) {
+            BranchNode n = nodeQueue.poll();
+            if (n.lowerBound < globalUpperBound - EPS) {
+                nodesToKeep.add(n);
+            }
+        }
+        nodeQueue.addAll(nodesToKeep);
+        log("剪枝后队列大小: " + nodeQueue.size());
+    }
+    
+    /**
+     * 日志输出
+     */
+    private void log(String message) {
+        if (verbose) {
+            System.out.println("[B&P] " + message);
+        }
+    }
+    
+    /**
+     * 设置是否输出详细日志
+     */
+    public void setVerbose(boolean verbose) {
+        this.verbose = verbose;
+    }
+    
+    /**
+     * 获取探索的节点数
+     */
+    public int getExploredNodes() {
+        return exploredNodes;
+    }
+    
+    /**
+     * 获取最优解
+     */
+    public ArrayList<Route> getBestSolution() {
+        return bestSolution;
+    }
+    
+    // ==================== 测试主函数 ====================
+    
+    public static void main(String[] args) throws Exception {
+        // 测试单个算例
+//        String instanceName = "50_2_3_1_95770";
+//        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + instanceName + ".json";
+//        System.out.println("算例: " + instanceName);
+//        long startTime = System.currentTimeMillis();
+//        ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
+//        BranchAndBound bap = new BranchAndBound();
+//        ArrayList<Route> routes = new ArrayList<>();
+//        double obj = bap.solve(extendGraph, routes, true);
+//        long endTime = System.currentTimeMillis();
+//        System.out.println("\n========== 结果 ==========");
+//        System.out.println("最优目标值: " + String.format("%.4f", obj));
+//        System.out.println("探索节点数: " + bap.getExploredNodes());
+//        System.out.println("计算时间: " + ((endTime - startTime) / 1000.0) + " 秒");
+//        System.out.println("路径数量: " + routes.size());
+//        DecimalFormat df = new DecimalFormat("0.00");
+//        int routeIdx = 1;
+//        for (Route r : routes) {
+//            if (r.getQ() > 0.001) {
+//                System.out.println("路径 " + routeIdx++ + ": Q=" + df.format(r.getQ()) +
+//                    ", 距离=" + df.format(r.getDistance()) +
+//                    ", 订单=" + r.throughOrder +
+//                    ", 路径=" + r.path);
+//            }
+//        }
 
+
+        // 测试多个算例
+        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2")) {
+            System.out.println("---------" + file.getName() + " --- ");
+            double start = System.currentTimeMillis();
+            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + file.getName();
+            ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
+            BranchAndBound bap = new BranchAndBound();
+            ArrayList<Route> routes = new ArrayList<>();
+
+            double obj = bap.solve(extendGraph, routes, false);
+            long endTime = System.currentTimeMillis();
+
+            System.out.println("\n========== 结果 ==========");
+            System.out.println("最优目标值: " + String.format("%.4f", obj));
+            System.out.println("探索节点数: " + bap.getExploredNodes());
+
+            System.out.println("计算时间: " + ((endTime - start) / 1000.0) + " 秒");
+
+        }
     }
 }

@@ -8,4 +8,6 @@
 /instances_result
 /.trae
 /.vscode
+/.claude
 *.html
+/instances2
