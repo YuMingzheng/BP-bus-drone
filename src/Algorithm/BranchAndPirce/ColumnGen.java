@@ -696,41 +696,41 @@ public class ColumnGen {
 
     public static void main(String[] args) throws IloException, ScriptException, IOException {
 
-//        double start = System.currentTimeMillis();
-//        String instanceName = "50_2_3_1_52324";
-//        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + instanceName + ".json";
-//
-//        ExtendGraph extendGraph = new ExtendGraph(path , -1 , "lgb");
-//        ArrayList<Route> bestRoutes = new ArrayList<>();
-//        ColumnGen cg = new ColumnGen();
-//        double obj = cg.computeColGen(extendGraph , bestRoutes, true );
-//
-//        System.out.println("Obj : " + obj + "  Time consumption : " + (System.currentTimeMillis() - start) / 1000.0);
-//        for (Route bestRoute : bestRoutes)
-//            if (bestRoute.getQ() != 0)
-//                System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
-//        System.out.println("  Path size: " + bestRoutes.size());
+        double start = System.currentTimeMillis();
+        String instanceName = "50_1_2_1_27581";
+        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + instanceName + ".json";
+
+        ExtendGraph extendGraph = new ExtendGraph(path , -1 , "lgb");
+        ArrayList<Route> bestRoutes = new ArrayList<>();
+        ColumnGen cg = new ColumnGen();
+        double obj = cg.computeColGen(extendGraph , bestRoutes, true );
+
+        System.out.println("Obj : " + obj + "  Time consumption : " + (System.currentTimeMillis() - start) / 1000.0);
+        for (Route bestRoute : bestRoutes)
+            if (bestRoute.getQ() != 0)
+                System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
+        System.out.println("  Path size: " + bestRoutes.size());
 
 //        printDetailedOutput(instanceName + ".json", (long) (System.currentTimeMillis() - start), extendGraph, bestRoutes, obj);
 //        exportVisualizationHtml("column_gen_visualization.html", extendGraph, bestRoutes);
 
 
-        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2")) {
-            System.out.println("---------" + file.getName() + " --- ");
-            double start = System.currentTimeMillis();
-            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + file.getName();
-            ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
-            ArrayList<Route> bestRoutes = new ArrayList<>();
-            ColumnGen cg = new ColumnGen();
-            double obj = cg.computeColGen(extendGraph, bestRoutes, false);
-            System.out.print("Obj :     " + obj);
-            System.out.println("      Time consumption:     " + (System.currentTimeMillis() - start) / 1000.0);
-            for (Route bestRoute : bestRoutes) {
-                if (bestRoute.getQ() != 0)
-                    System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
-
-            } System.out.println("  Path size: " + bestRoutes.size());
-        }
+//        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2")) {
+//            System.out.println("---------" + file.getName() + " --- ");
+//            double start = System.currentTimeMillis();
+//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + file.getName();
+//            ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
+//            ArrayList<Route> bestRoutes = new ArrayList<>();
+//            ColumnGen cg = new ColumnGen();
+//            double obj = cg.computeColGen(extendGraph, bestRoutes, false);
+//            System.out.print("Obj :     " + obj);
+//            System.out.println("      Time consumption:     " + (System.currentTimeMillis() - start) / 1000.0);
+//            for (Route bestRoute : bestRoutes) {
+//                if (bestRoute.getQ() != 0)
+//                    System.out.println(" Q : " + bestRoute.getQ() + " " + bestRoute);
+//
+//            } System.out.println("  Path size: " + bestRoutes.size());
+//        }
 
     }
 }
