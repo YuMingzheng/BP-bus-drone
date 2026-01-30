@@ -1,6 +1,6 @@
 package HeuristicAlgorithm.validate;
 
-import Old.Parameters;
+import Parameters.Parameters;
 import Parameters.ExtendGraph;
 import Problem.Route;
 
