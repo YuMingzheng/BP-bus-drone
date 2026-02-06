@@ -2,16 +2,18 @@ package Algorithm.BranchAndPirce;
 
 import Algorithm.CW.CWAlgo;
 import Algorithm.Labeling.SPPRC;
+import HeuristicAlgorithm.output.ALNSResultExporter;
 import Parameters.ExtendGraph;
+import Parameters.Parameters;
 import Problem.Route;
 import ilog.concert.*;
 import ilog.cplex.IloCplex;
+import IO.IO;
+import IO.AlgoSolutionExporter;
 
-import javax.script.ScriptException;
 import java.io.*;
 import java.text.DecimalFormat;
 import java.util.*;
-import IO.IO;
 
 /**
  * @author Yu Mingzheng
@@ -38,7 +40,7 @@ public class BranchAndBound {
     /** 最大迭代次数 */
     private static final int MAX_ITERATIONS = 10000;
     /** 最大分支节点数 */
-    private static final int MAX_NODES = 5000;
+    private static final int MAX_NODES = 1000;
     
     // ==================== 成员变量 ====================
     /** 扩展图 */
@@ -210,7 +212,7 @@ public class BranchAndBound {
      * @param verbose 是否输出求解过程信息
      * @return 最优目标值
      */
-    public double solve(ExtendGraph extendGraph, ArrayList<Route> initialRoutes, boolean verbose) 
+    public double solve(ExtendGraph extendGraph, ArrayList<Route> initialRoutes, boolean verbose, boolean debugOn) 
             throws IloException, IOException {
         
         this.extendGraph = extendGraph;
@@ -249,9 +251,9 @@ public class BranchAndBound {
                 ", 约束数=" + currentNode.constraints.size() + ") ---");
             
             // 求解该节点的列生成问题
-            NodeSolveResult result = solveNode(currentNode);
+            NodeSolveResult result = solveNode(currentNode, debugOn);
             
-            if (result == null || result.infeasible) {
+            if (result.infeasible) {
                 log("节点 " + currentNode.id + " 不可行，剪枝");
                 continue;
             }
@@ -341,7 +343,7 @@ public class BranchAndBound {
      * 求解单个分支节点
      * 使用列生成方法求解带有分支约束的LP松弛问题
      */
-    private NodeSolveResult solveNode(BranchNode node) throws IloException, IOException {
+    private NodeSolveResult solveNode(BranchNode node, boolean debugOn) throws IloException, IOException {
         NodeSolveResult result = new NodeSolveResult();
         
         // 应用分支约束到扩展图
@@ -351,17 +353,16 @@ public class BranchAndBound {
             // 使用列生成求解
             ArrayList<Route> nodeRoutes = new ArrayList<>();
             
-            // 从列池中选择符合约束的初始列（深拷贝，避免共享引用导致Q值被覆盖）
-            for (int idx : node.availableColumnIndices) {
-                if (idx < columnPool.size()) {
-                    Route r = columnPool.get(idx);
-                    if (isRouteValidForNode(r, node)) {
-                        try {
-                            nodeRoutes.add(r.clone());
-                        } catch (CloneNotSupportedException e) {
-                            nodeRoutes.add(r);
-                        }
+            node.availableColumnIndices = new ArrayList<>();
+            for (int idx = 0; idx < columnPool.size(); idx++) {
+                Route r = columnPool.get(idx);
+                if (isRouteValidForNode(r, node)) {
+                    try {
+                        nodeRoutes.add(r.clone());
+                    } catch (CloneNotSupportedException e) {
+                        nodeRoutes.add(r);
                     }
+                    node.availableColumnIndices.add(idx);
                 }
             }
             
@@ -377,7 +378,7 @@ public class BranchAndBound {
             }
             
             // 执行列生成
-            double obj = solveColumnGeneration(nodeRoutes, node);
+            double obj = solveColumnGeneration(nodeRoutes, node, debugOn);
             
             if (obj >= 1E9) {
                 result.infeasible = true;
@@ -424,7 +425,7 @@ public class BranchAndBound {
     /**
      * 列生成求解（带分支约束）
      */
-    private double solveColumnGeneration(ArrayList<Route> routes, BranchNode node) 
+    private double solveColumnGeneration(ArrayList<Route> routes, BranchNode node, boolean debugOn) 
             throws IloException {
         
         IloCplex cplex = new IloCplex();
@@ -440,18 +441,43 @@ public class BranchAndBound {
                 coverConstraints[i] = cplex.addEq(cplex.numExpr(), 1.0);
             }
             
+//            double coverArtificialCost = 1e6;
+            ArrayList<IloNumVar> coverArtificialVars = new ArrayList<>();
+//            for (int i = 0; i < extendGraph.orderNum; i++) {
+//                IloColumn col = cplex.column(objFunc, coverArtificialCost);
+//                col = col.and(cplex.column(coverConstraints[i], 1.0));
+//                IloNumVar s = cplex.numVar(col, 0.0, Double.MAX_VALUE);
+//                coverArtificialVars.add(s);
+//            }
+            
             // 无人机数量约束
             IloRange droneConstraint = cplex.addLe(cplex.numExpr(), extendGraph.droneNum);
             
-            // 分支约束：边使用/禁止约束
-            ArrayList<IloRange> edgeConstraints = new ArrayList<>();
+            ArrayList<BranchConstraint> edgeConstraintDefs = new ArrayList<>();
             for (BranchConstraint bc : node.constraints) {
+                if (bc.type == BranchType.EDGE_MUST_USE || bc.type == BranchType.EDGE_FORBIDDEN) {
+                    edgeConstraintDefs.add(bc);
+                }
+            }
+            
+            ArrayList<IloRange> edgeConstraints = new ArrayList<>();
+            for (BranchConstraint bc : edgeConstraintDefs) {
                 if (bc.type == BranchType.EDGE_MUST_USE) {
-                    // 必须使用边(i,j)：至少有一条使用该边的路径被选中
                     edgeConstraints.add(cplex.addGe(cplex.numExpr(), 1.0));
                 } else if (bc.type == BranchType.EDGE_FORBIDDEN) {
-                    // 禁止使用边(i,j)：使用该边的路径总和为0
                     edgeConstraints.add(cplex.addLe(cplex.numExpr(), 0.0));
+                }
+            }
+            
+            double artificialCost = 1e6;
+            Map<String, IloNumVar> artificialVars = new HashMap<>();
+            for (int i = 0; i < edgeConstraintDefs.size(); i++) {
+                BranchConstraint bc = edgeConstraintDefs.get(i);
+                if (bc.type == BranchType.EDGE_MUST_USE) {
+                    IloColumn col = cplex.column(objFunc, artificialCost);
+                    col = col.and(cplex.column(edgeConstraints.get(i), 1.0));
+                    IloNumVar s = cplex.numVar(col, 0.0, Double.MAX_VALUE);
+                    artificialVars.put(bc.param1 + "-" + bc.param2, s);
                 }
             }
             
@@ -473,17 +499,15 @@ public class BranchAndBound {
                 column = column.and(cplex.column(droneConstraint, 1.0));
                 
                 // 设置分支约束系数
-                int constraintIdx = 0;
-                for (BranchConstraint bc : node.constraints) {
-                    if (bc.type == BranchType.EDGE_MUST_USE || bc.type == BranchType.EDGE_FORBIDDEN) {
-                        if (routeUsesEdge(r, bc.param1, bc.param2)) {
-                            column = column.and(cplex.column(edgeConstraints.get(constraintIdx), 1.0));
-                        }
-                        constraintIdx++;
+                for (int i = 0; i < edgeConstraintDefs.size(); i++) {
+                    BranchConstraint bc = edgeConstraintDefs.get(i);
+                    if (routeUsesEdge(r, bc.param1, bc.param2)) {
+                        column = column.and(cplex.column(edgeConstraints.get(i), 1.0));
                     }
                 }
                 
-                IloNumVar y = cplex.numVar(column, 0.0, 1.0);
+                // 使用Double.MAX_VALUE作为上界，与ColumnGen保持一致，确保LP松弛产生相同的对偶值
+                IloNumVar y = cplex.numVar(column, 0.0, Double.MAX_VALUE);
                 yVars.add(y);
             }
             
@@ -491,7 +515,7 @@ public class BranchAndBound {
             boolean continueIteration = true;
             int iteration = 0;
             
-            while (continueIteration && iteration < MAX_ITERATIONS) {
+            while (continueIteration && (!debugOn || iteration < MAX_ITERATIONS)) {
                 continueIteration = false;
                 iteration++;
                 
@@ -511,21 +535,62 @@ public class BranchAndBound {
                     lambda.put(k, piCover[k - 1]);
                 }
                 
-                // 求解子问题
+                Map<String, Double> edgeDuals = new HashMap<>();
+                if (!edgeConstraints.isEmpty()) {
+                    IloRange[] edgeConsArr = edgeConstraints.toArray(new IloRange[0]);
+                    double[] piEdge = cplex.getDuals(edgeConsArr);
+                    for (int i = 0; i < edgeConstraintDefs.size(); i++) {
+                        BranchConstraint bc = edgeConstraintDefs.get(i);
+                        if (bc.type == BranchType.EDGE_MUST_USE) {
+                            edgeDuals.put(bc.param1 + "-" + bc.param2, piEdge[i]);
+                        }
+                    }
+                }
+                
+                Map<String, Double> forcedEdges = new HashMap<>();
+                if (!artificialVars.isEmpty()) {
+                    for (Map.Entry<String, IloNumVar> entry : artificialVars.entrySet()) {
+                        double val = cplex.getValue(entry.getValue());
+                        if (val > EPS) {
+                            forcedEdges.put(entry.getKey(), artificialCost);
+                        }
+                    }
+                }
+                
+                if (!forcedEdges.isEmpty()) {
+                    for (Map.Entry<String, Double> entry : forcedEdges.entrySet()) {
+                        edgeDuals.merge(entry.getKey(), entry.getValue(), Double::sum);
+                    }
+                }
+                
                 SPPRC spprc = new SPPRC(extendGraph);
                 ArrayList<Route> newRoutes = new ArrayList<>();
                 try {
-                    spprc.solve(lambda, newRoutes, piDrone);
+                    spprc.solve(lambda, newRoutes, piDrone, edgeDuals);
                 } catch (NullPointerException e) {
-                    // 子问题无法找到负reduced cost的路径，这是正常的
-                    // 说明列生成已经收敛，没有新列可以添加
-                    // 继续使用当前的RMP解即可
+                    // 记录异常信息，避免吞掉异常导致调试困难
+                    if (verbose) {
+                        System.err.println("[B&P] SPPRC抛出NullPointerException: " + e.getMessage());
+                        e.printStackTrace();
+                    }
+                }
+
+                if (newRoutes.isEmpty() && !forcedEdges.isEmpty()) {
+                    return 1E10;
                 }
                 
-                // 添加新列
+                HashSet<String> existingRouteKeys = new HashSet<>();
+                for (Route existing : routes) {
+                    existingRouteKeys.add(buildRouteKey(existing));
+                }
+                
                 for (Route r : newRoutes) {
                     // 检查路径是否满足分支约束
                     if (!isRouteValidForNode(r, node)) {
+                        continue;
+                    }
+                    String key = buildRouteKey(r);
+                    if (existingRouteKeys.contains(key)) {
                         continue;
                     }
                     
@@ -538,19 +603,18 @@ public class BranchAndBound {
                     column = column.and(cplex.column(droneConstraint, 1.0));
                     
                     // 设置分支约束系数
-                    int constraintIdx = 0;
-                    for (BranchConstraint bc : node.constraints) {
-                        if (bc.type == BranchType.EDGE_MUST_USE || bc.type == BranchType.EDGE_FORBIDDEN) {
-                            if (routeUsesEdge(r, bc.param1, bc.param2)) {
-                                column = column.and(cplex.column(edgeConstraints.get(constraintIdx), 1.0));
-                            }
-                            constraintIdx++;
+                    for (int i = 0; i < edgeConstraintDefs.size(); i++) {
+                        BranchConstraint bc = edgeConstraintDefs.get(i);
+                        if (routeUsesEdge(r, bc.param1, bc.param2)) {
+                            column = column.and(cplex.column(edgeConstraints.get(i), 1.0));
                         }
                     }
                     
-                    IloNumVar y = cplex.numVar(column, 0.0, 1.0);
+                    // 使用Double.MAX_VALUE作为上界，与ColumnGen保持一致
+                    IloNumVar y = cplex.numVar(column, 0.0, Double.MAX_VALUE);
                     yVars.add(y);
                     routes.add(r);
+                    existingRouteKeys.add(key);
                     
                     continueIteration = true;
                 }
@@ -559,6 +623,22 @@ public class BranchAndBound {
             // 最终求解
             if (!cplex.solve()) {
                 return 1E10;
+            }
+            
+//            if (!coverArtificialVars.isEmpty()) {
+//                for (IloNumVar s : coverArtificialVars) {
+//                    if (cplex.getValue(s) > EPS) {
+//                        return 1E10;
+//                    }
+//                }
+//            }
+            
+            if (!artificialVars.isEmpty()) {
+                for (IloNumVar s : artificialVars.values()) {
+                    if (cplex.getValue(s) > EPS) {
+                        return 1E10;
+                    }
+                }
             }
             
             // 记录路径取值
@@ -798,7 +878,7 @@ public class BranchAndBound {
         for (BranchConstraint bc : node.constraints) {
             if (bc.type == BranchType.EDGE_FORBIDDEN) {
                 // 将禁止的边的距离设为无穷大
-                extendGraph.distanceMatExtendChange[bc.param1][bc.param2] = Old.Parameters.bigM;
+                extendGraph.distanceMatExtendChange[bc.param1][bc.param2] = Parameters.bigM;
             }
         }
     }
@@ -842,6 +922,19 @@ public class BranchAndBound {
             }
         }
         return false;
+    }
+    
+    private String buildRouteKey(Route r) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("P:");
+        for (int v : r.path) {
+            sb.append(v).append("-");
+        }
+        sb.append("|O:");
+        for (int o : r.throughOrder) {
+            sb.append(o).append("-");
+        }
+        return sb.toString();
     }
     
     /**
@@ -893,14 +986,14 @@ public class BranchAndBound {
     
     public static void main(String[] args) throws Exception {
         // 测试单个算例
-//        String instanceName = "50_2_3_1_95770";
-//        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + instanceName + ".json";
+//        String instanceName = "70_2_4_2_67837";
+//        String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances\\" + instanceName + ".json";
 //        System.out.println("算例: " + instanceName);
 //        long startTime = System.currentTimeMillis();
 //        ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
 //        BranchAndBound bap = new BranchAndBound();
 //        ArrayList<Route> routes = new ArrayList<>();
-//        double obj = bap.solve(extendGraph, routes, true);
+//        double obj = bap.solve(extendGraph, routes, true, false);
 //        long endTime = System.currentTimeMillis();
 //        System.out.println("\n========== 结果 ==========");
 //        System.out.println("最优目标值: " + String.format("%.4f", obj));
@@ -917,18 +1010,22 @@ public class BranchAndBound {
 //                    ", 路径=" + r.path);
 //            }
 //        }
+//
+//        ALNSResultExporter.printDetailedOutput(instanceName + "_bp", (endTime - startTime), extendGraph, routes, obj);
 
 
         // 测试多个算例
-        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2")) {
-            System.out.println("---------" + file.getName() + " --- ");
+        int count = 0;
+        int total = IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances").size();
+        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances")) {
+            System.out.println("---------" + file.getName() + " --- " + (count + 1) + "/" + total);
             double start = System.currentTimeMillis();
-            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + file.getName();
+            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances\\" + file.getName();
             ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
             BranchAndBound bap = new BranchAndBound();
             ArrayList<Route> routes = new ArrayList<>();
 
-            double obj = bap.solve(extendGraph, routes, false);
+            double obj = bap.solve(extendGraph, routes, true, false);
             long endTime = System.currentTimeMillis();
 
             System.out.println("\n========== 结果 ==========");
@@ -937,6 +1034,18 @@ public class BranchAndBound {
 
             System.out.println("计算时间: " + ((endTime - start) / 1000.0) + " 秒");
 
+            // 导出结果到CSV
+            AlgoSolutionExporter.exportToCSV(
+                    "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\algo_solution_record.csv",
+                    "BranchAndBound",
+                    file.getName().replace(".json", ""),
+                    obj,
+                    (endTime - start) / 1000.0
+            );
+            count++;
         }
+
+
+
     }
 }

@@ -1,6 +1,6 @@
 package Algorithm.Labeling;
 
-import Old.Parameters;
+import Parameters.Parameters;
 import Parameters.ExtendGraph;
 import Problem.Route;
 
@@ -23,6 +23,7 @@ public class SPPRC {
 
     public ArrayList<Route> shortestPaths;
     public ArrayList<Label> optLabels;
+    public double piSingle;
 
     public SPPRC(ExtendGraph extendGraph) {
 
@@ -51,14 +52,19 @@ public class SPPRC {
      * @param bestRouteReturn 返回的最优路径
      */
     public void solve(Map<Integer , Double> lambda , ArrayList<Route> bestRouteReturn,double piSingle){
+        this.piSingle = piSingle;
+        this.solve(lambda, bestRouteReturn, piSingle, Collections.emptyMap());
+    }
+    
+    public void solve(Map<Integer , Double> lambda , ArrayList<Route> bestRouteReturn,double piSingle, Map<String, Double> edgeDuals){
         this.reset();
-        this.updateCostMatrix(lambda);
+        this.updateCostMatrix(lambda, edgeDuals);
 
         /*
           【Step 0】初始化
          */
         Label initialLabel = new Label(0,0,0,extendGraph.R,0,0,new boolean[extendGraph.orderNum] , new boolean[extendGraph.orderNum]);
-        labelList.get(0).add(initialLabel);
+        labelList.getFirst().add(initialLabel);
         unprocessedLabels.add(initialLabel);
 
         while(!unprocessedLabels.isEmpty()){
@@ -87,7 +93,6 @@ public class SPPRC {
 
 
         for (Label optLabel : optLabels) {
-
             Route newRoute = new Route();
             newRoute.setDistance(optLabel.cost - piSingle);
             ArrayList<Integer> visitVertex = optLabel.getVisitVertexes();
@@ -102,8 +107,6 @@ public class SPPRC {
             bestRouteReturn.add(newRoute);
 
         }
-
-
     }
 
     /**
@@ -129,6 +132,10 @@ public class SPPRC {
         // 判断curr->next是否距离可行
         if(extendGraph.distanceMatExtendChange[currLabel.vertexId][nextVertexId] > Parameters.bigM - Parameters.EPS){
             return ;
+        }
+
+        if(currLabel.vertexId == 4 && nextVertexId == 1){
+            int _i = 0;
         }
 
 
@@ -362,7 +369,7 @@ public class SPPRC {
 
             if(!isLeagle)
                 return;
-            newLabel = new Label(nextVertexId, cost, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
+            newLabel = new Label(nextVertexId, cost - piSingle, isLoad, duration, arrivalTime, serviceTime, openReq, servedReq , currLabel);
         }
 
         if (newLabel != null) {
@@ -419,6 +426,10 @@ public class SPPRC {
      * @param lambda 对偶值
      */
     public void updateCostMatrix(Map<Integer , Double> lambda){
+        this.updateCostMatrix(lambda, Collections.emptyMap());
+    }
+    
+    public void updateCostMatrix(Map<Integer , Double> lambda, Map<String, Double> edgeDuals){
         for (int i = 0; i < vertexNum; i++) {
             for (int j = 0; j < vertexNum; j++) {
                 //这里以距离来表示cost，当然也可以换成时间
@@ -430,6 +441,27 @@ public class SPPRC {
             for (int j = 0; j < vertexNum; j++) {
                 extendGraph.cost[entry.getKey()][j] = extendGraph.cost[entry.getKey()][j] - 0.5*entry.getValue();
                 extendGraph.cost[entry.getKey()+extendGraph.orderNum][j] = extendGraph.cost[entry.getKey()+extendGraph.orderNum][j] - 0.5*entry.getValue();
+            }
+        }
+        
+        if (edgeDuals != null && !edgeDuals.isEmpty()) {
+            for (Map.Entry<String, Double> entry : edgeDuals.entrySet()) {
+                String key = entry.getKey();
+                String[] parts = key.split("-");
+                if (parts.length != 2) {
+                    continue;
+                }
+                int u;
+                int v;
+                try {
+                    u = Integer.parseInt(parts[0]);
+                    v = Integer.parseInt(parts[1]);
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+                if (u >= 0 && u < vertexNum && v >= 0 && v < vertexNum) {
+                    extendGraph.cost[u][v] = extendGraph.cost[u][v] - entry.getValue();
+                }
             }
         }
 
@@ -456,7 +488,7 @@ public class SPPRC {
 
     public ArrayList<Label> filtering(ArrayList<Label> allFinalLabels) {
         if (allFinalLabels.isEmpty()) {
-            throw new NullPointerException("未找到最短路径");
+            System.out.println("未找到最短路径");
         }
         allFinalLabels.removeIf(label -> label.cost > - Parameters.EPS);
         return allFinalLabels;

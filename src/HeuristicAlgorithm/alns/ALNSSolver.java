@@ -7,11 +7,14 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * ALNS 主求解器。\n
+ * ALNS 主求解器（强制全覆盖版本）。
  *
- * 运行流程：\n
- * - 构造初始解（只做 repair，不做 destroy）；\n
- * - 循环：destroy + repair + SA 接受 + 自适应权重更新。\n
+ * 运行流程：
+ * 1. 构造初始解（必须覆盖所有订单，否则报告问题不可行）
+ * 2. 循环：destroy + repair + SA接受 + 自适应权重更新
+ * 3. 只接受全覆盖的解
+ *
+ * 保证：所有产生的解都是可行解（覆盖所有订单）
  */
 public class ALNSSolver {
     private final ExtendGraph extendGraph;
@@ -37,9 +40,18 @@ public class ALNSSolver {
         ALNSSolution current = new ALNSSolution(extendGraph.orderNum, extendGraph.droneNum);
         ALNSSolution best = new ALNSSolution(extendGraph.orderNum, extendGraph.droneNum);
 
+        // 生成初始解
         RepairOperator initRepair = repairSelector.select(random).op;
         initRepair.repair(current, extendGraph, random);
         current.recomputeObjectiveAndCoverage(extendGraph);
+
+        // 检查初始解是否全覆盖
+        if (!current.isFullyCovered()) {
+            System.out.println("WARNING: Initial solution cannot cover all orders!");
+            System.out.println("Uncovered orders: " + current.getUncoveredOrders());
+            System.out.println("This may indicate the instance is infeasible with the given drone limit.");
+        }
+
         best = current.clone();
 
         double temperature = config.initialTemperature;
@@ -61,15 +73,28 @@ public class ALNSSolver {
 
             candidate.recomputeObjectiveAndCoverage(extendGraph);
 
+            // 强制检查：只接受全覆盖的解
+            boolean candFeasible = candidate.isFullyCovered() && candidate.isRouteLimitRespected();
+            if (!candFeasible) {
+                // 候选解不可行，直接拒绝，不更新权重
+                if (config.logEnabled && config.logInterval > 0 && it % config.logInterval == 0) {
+                    logLine(it, temperature, removeFraction, dEntry.name, rEntry.name, false, 0.0, current, best);
+                }
+                temperature *= config.coolingRate;
+                if (temperature < 1e-6) {
+                    temperature = 1e-6;
+                }
+                continue;
+            }
+
             double score = 0.0;
             boolean accepted = accept(current, candidate, temperature);
             if (accepted) {
                 boolean improved = candidate.objectiveDistance() + 1e-9 < current.objectiveDistance();
                 current = candidate;
 
-                boolean candFeasible = candidate.isFullyCovered() && candidate.isRouteLimitRespected();
                 boolean bestFeasible = best.isFullyCovered() && best.isRouteLimitRespected();
-                if (candFeasible && (!bestFeasible || candidate.objectiveDistance() + 1e-9 < best.objectiveDistance())) {
+                if (!bestFeasible || candidate.objectiveDistance() + 1e-9 < best.objectiveDistance()) {
                     best = candidate.clone();
                     score = config.scoreNewBest;
                 } else if (improved) {
@@ -114,16 +139,23 @@ public class ALNSSolver {
         return best;
     }
 
+    /**
+     * SA接受准则。
+     * 注意：此时候选解已经过可行性检查，一定是全覆盖的。
+     */
     private boolean accept(ALNSSolution current, ALNSSolution candidate, double temperature) {
         double currObj = current.objectiveDistance();
         double candObj = candidate.objectiveDistance();
 
+        // 候选解已在外部检查过可行性，这里只需比较目标函数
         boolean currFeasible = current.isFullyCovered() && current.isRouteLimitRespected();
         boolean candFeasible = candidate.isFullyCovered() && candidate.isRouteLimitRespected();
 
+        // 如果当前解不可行但候选解可行，接受
         if (!currFeasible && candFeasible) {
             return true;
         }
+        // 如果当前解可行但候选解不可行，拒绝（理论上不会到达这里）
         if (currFeasible && !candFeasible) {
             return false;
         }

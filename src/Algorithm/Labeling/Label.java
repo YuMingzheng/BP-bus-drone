@@ -52,9 +52,8 @@ public class Label {
 
         if(this.cost <= that.cost
             && this.duration >= that.duration
-//            && this.serviceTime <= that.serviceTime
             && this.arrivalTime <= that.arrivalTime
-            && Label.isSubset(this.servedReq , that.servedReq)
+            && Label.isSubset(that.servedReq , this.servedReq)
             && Label.areEqual(this.openReq , that.openReq)
         ) return true;
         else return false;

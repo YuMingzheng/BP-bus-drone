@@ -6,11 +6,15 @@ import com.gurobi.gurobi.*;
 
 import javax.script.ScriptException;
 import java.io.File;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import IO.IO;
+import IO.AlgoSolutionExporter;
 
 /**
  * @author Yu Mingzheng
@@ -22,11 +26,13 @@ public class GurobiModel {
     public static void main(String[] args) throws ScriptException, IOException {
 
         GRBEnv env;
-        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2")) {
+        for (File file : IO.getFilesInDirectory("D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances")) {
             System.out.print("---------" + file.getName() + " --- ");
-            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\" + file.getName();
-
-//            String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances2\\50_2_3_1_12897.json";
+           String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances\\" + file.getName();
+            if (file.getName().contains("50_")) {
+                continue;
+            }
+            // String path = "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\instances\\50_1_2_1_89838.json";
             ExtendGraph extendGraph = new ExtendGraph(path, -1, "lgb");
             try {
                 // 创建Gurobi环境
@@ -429,19 +435,24 @@ public class GurobiModel {
 
 
                 // 禁用求解过程输出
-                model.set(GRB.IntParam.OutputFlag, 0);
+//                model.set(GRB.IntParam.OutputFlag, 0);
                 // 设置求解时间限制为 300 秒
-//                model.set(GRB.DoubleParam.TimeLimit, 300);
+               model.set(GRB.DoubleParam.TimeLimit, 3600);
 
 
                 double start = System.currentTimeMillis();
                 // 优化模型
                 model.optimize();
-                System.out.print("Time: " + (System.currentTimeMillis() - start) / 1000.0);
+                double endTime = System.currentTimeMillis();
+                System.out.print("Time: " + (endTime - start) / 1000.0);
+                double objValue = -1;
 
                 // 输出结果
                 if (model.get(GRB.IntAttr.Status) == GRB.Status.OPTIMAL) {
-                    System.out.println("Obj: " + model.get(GRB.DoubleAttr.ObjVal));
+                    objValue = model.get(GRB.DoubleAttr.ObjVal);
+                    System.out.println("Obj: " + objValue);
+
+
 
                     System.out.println("\n--- Detailed Solution ---");
                     StringBuilder mermaidGraph = new StringBuilder();
@@ -699,7 +710,7 @@ public class GurobiModel {
                     // 3. Drone Paths & Sequence Labels (Refined with Curves and Checkboxes)
                     StringBuilder droneSeriesJson = new StringBuilder();
                     String[] colors = {"#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"};
-                    java.util.Map<String, Integer> edgeUsageCounts = new java.util.HashMap<>();
+                    Map<String, Integer> edgeUsageCounts = new HashMap<>();
 
                     for(int u=0; u<drone_num; u++) {
                         List<TimeNode> dronePath = allDronePaths.get(u);
@@ -892,7 +903,7 @@ public class GurobiModel {
                                 "</html>";
 
                         File htmlFile = new File(file.getName().replace(".json", "") + "_drone_route_visualization.html");
-                        java.io.FileWriter fw = new java.io.FileWriter(htmlFile);
+                        FileWriter fw = new FileWriter(htmlFile);
                         fw.write(htmlContent);
                         fw.close();
                         System.out.println("Visualization saved to: " + htmlFile.getAbsolutePath());
@@ -908,11 +919,20 @@ public class GurobiModel {
                 model.dispose();
                 env.dispose();
 
+                // 导出结果到CSV
+               AlgoSolutionExporter.exportToCSV(
+                       "D:\\硕士毕设\\bus+drone\\bus-drone-code\\algorithm\\algo_solution_record.csv",
+                       "Gurobi",
+                       file.getName().replace(".json", ""),
+                       objValue,
+                       (endTime - start) / 1000.0
+               );
+
             } catch (GRBException e) {
                 System.out.println("Error code: " + e.getErrorCode() + ". " + e.getMessage());
             }
 
-//        break;
+        // break;
         }
     }
 }
